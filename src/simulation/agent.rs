@@ -16,6 +16,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 pub mod competitive;
+pub mod population;
 pub mod portfolio;
 
 /// A map of demand across time-slice selections for a specific market
@@ -128,6 +129,7 @@ pub fn run_agent(
 ) -> Result<Selection> {
     let run_agent = match agent.agent_type {
         AgentType::Competitive => competitive::run_agent,
+        AgentType::Population => population::run_agent,
         AgentType::Portfolio => portfolio::run_agent,
     };
     run_agent(
