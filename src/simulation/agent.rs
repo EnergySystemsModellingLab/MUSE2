@@ -117,9 +117,9 @@ pub struct AssetOptions {
     pub existing: Vec<AssetRef>,
     /// Processes from which the algorithm may create candidate assets
     pub processes: Vec<Arc<Process>>,
-    /// The agent's share of addition limits for candidate processes
+    /// Addition limits defined for candidate processes for this agent
     pub addition_limits: HashMap<ProcessID, Capacity>,
-    /// The agent's share of total capacity limits for processes
+    /// Total capacity limits defined for processes for this agent
     pub total_limits: HashMap<ProcessID, Capacity>,
 }
 

@@ -8,7 +8,7 @@ use crate::asset::{AssetIterator, AssetRef};
 use crate::commodity::{Commodity, CommodityID, CommodityMap};
 use crate::model::Model;
 use crate::output::DataWriter;
-use crate::process::{Process, ProcessID};
+use crate::process::ProcessID;
 use crate::region::RegionID;
 use crate::simulation::market::MarketSet;
 use crate::simulation::prices::Prices;
@@ -178,7 +178,6 @@ pub fn run_agents_for_single_market(
             region_id,
             commodity_id,
             year,
-            commodity_portion,
             excluded_processes,
         );
 
@@ -409,8 +408,8 @@ where
 ///
 /// In `Dispatch` mode, all of the agent's assets are committed and there are no candidate processes
 /// or limits. In `Invest` mode, the agent's assets and search-space processes are available for
-/// selection (excluding any in `excluded_processes`), along with the agent's share of the addition
-/// and total capacity limits.
+/// selection (excluding any in `excluded_processes`), along with the addition and total capacity
+/// limits defined for the agent.
 ///
 /// # Arguments
 ///
@@ -420,9 +419,7 @@ where
 /// * `region_id` – Region of the market.
 /// * `commodity_id` – Commodity of the market.
 /// * `year` – Milestone year being solved.
-/// * `commodity_portion` – Agent's fractional share of commodity demand, used to scale limits.
 /// * `excluded_processes` – Processes which must not be selected in `Invest` mode.
-#[allow(clippy::too_many_arguments)]
 fn collect_asset_options(
     mode: AgentRunMode,
     agent: &Agent,
@@ -430,7 +427,6 @@ fn collect_asset_options(
     region_id: &RegionID,
     commodity_id: &CommodityID,
     year: u32,
-    commodity_portion: Dimensionless,
     excluded_processes: &IndexSet<ProcessID>,
 ) -> AssetOptions {
     match mode {
@@ -438,67 +434,50 @@ fn collect_asset_options(
             committed: agent_assets,
             ..AssetOptions::default()
         },
-        AgentRunMode::Invest => AssetOptions {
-            existing: agent_assets
-                .into_iter()
-                .filter(|asset| !excluded_processes.contains(asset.process_id()))
-                .collect(),
-            processes: agent
-                .iter_search_space(region_id, commodity_id, year)
-                .filter(|process| !excluded_processes.contains(&process.id))
-                .cloned()
-                .collect(),
-            addition_limits: collect_agent_limits(
-                agent,
-                region_id,
-                commodity_id,
-                year,
-                commodity_portion,
-                Process::agent_addition_limit,
-            ),
-            total_limits: collect_agent_limits(
-                agent,
-                region_id,
-                commodity_id,
-                year,
-                commodity_portion,
-                Process::agent_total_limit,
-            ),
-            ..AssetOptions::default()
-        },
+        AgentRunMode::Invest => {
+            let (addition_limits, total_limits) =
+                collect_agent_limits(agent, region_id, commodity_id, year);
+            AssetOptions {
+                existing: agent_assets
+                    .into_iter()
+                    .filter(|asset| !excluded_processes.contains(asset.process_id()))
+                    .collect(),
+                processes: agent
+                    .iter_search_space(region_id, commodity_id, year)
+                    .filter(|process| !excluded_processes.contains(&process.id))
+                    .cloned()
+                    .collect(),
+                addition_limits,
+                total_limits,
+                ..AssetOptions::default()
+            }
+        }
     }
 }
 
 /// Collects capacity limits for all processes in the agent's search space for a given market.
 ///
-/// Processes without a defined limit are excluded from the returned map. The limit type is
-/// determined by `get_agent_limit`, which should be one of [`Process::agent_addition_limit`] (the
-/// agent's share of the annual addition limit) or [`Process::agent_total_limit`] (the agent's share
-/// of the maximum total installed capacity).
-///
-/// # Arguments
-///
-/// * `agent` – Agent whose search space is queried.
-/// * `region_id` – Region for which limits are calculated.
-/// * `commodity_id` – Commodity for which limits are calculated.
-/// * `year` – Milestone year being solved.
-/// * `commodity_portion` – Agent's fractional share of commodity demand, used to scale limits.
-/// * `get_agent_limit` – Method on [`Process`] that returns the limit value.
+/// Processes without a defined limit are excluded from the returned maps.
 pub fn collect_agent_limits(
     agent: &Agent,
     region_id: &RegionID,
     commodity_id: &CommodityID,
     year: u32,
-    commodity_portion: Dimensionless,
-    get_agent_limit: fn(&Process, &RegionID, u32, Dimensionless) -> Option<Capacity>,
-) -> HashMap<ProcessID, Capacity> {
-    agent
-        .iter_search_space(region_id, commodity_id, year)
-        .filter_map(|process| {
-            get_agent_limit(process, region_id, year, commodity_portion)
-                .map(|limit| (process.id.clone(), limit))
-        })
-        .collect()
+) -> (HashMap<ProcessID, Capacity>, HashMap<ProcessID, Capacity>) {
+    let mut addition_limits = HashMap::new();
+    let mut total_limits = HashMap::new();
+    for process in agent.iter_search_space(region_id, commodity_id, year) {
+        let Some(constraint) = process.investment_constraint(&agent.id, region_id, year) else {
+            continue;
+        };
+        if let Some(limit) = constraint.addition_limit {
+            addition_limits.insert(process.id.clone(), limit);
+        }
+        if let Some(limit) = constraint.total_capacity_limit {
+            total_limits.insert(process.id.clone(), limit);
+        }
+    }
+    (addition_limits, total_limits)
 }
 
 /// Run agents for a milestone year, either dispatching committed assets or choosing investments.
@@ -670,7 +649,7 @@ mod tests {
     use crate::fixture::{process, region_id};
     use crate::process::{Process, ProcessInvestmentConstraint};
     use crate::region::RegionID;
-    use crate::units::{Capacity, Dimensionless};
+    use crate::units::Capacity;
     use rstest::rstest;
     use std::collections::HashMap;
     use std::sync::Arc;
@@ -698,39 +677,50 @@ mod tests {
     }
 
     #[rstest]
-    fn collect_agent_limits_uses_search_space(mut process: Process, region_id: RegionID) {
+    fn collect_agent_limits_uses_agent_specific_limits(mut process: Process, region_id: RegionID) {
         process.investment_constraints.insert(
-            (region_id.clone(), 2015),
+            ("agent1".into(), region_id.clone(), 2015),
             Arc::new(ProcessInvestmentConstraint {
                 addition_limit: Some(Capacity(10.0)),
                 total_capacity_limit: Some(Capacity(100.0)),
+            }),
+        );
+        process.investment_constraints.insert(
+            ("agent2".into(), region_id.clone(), 2015),
+            Arc::new(ProcessInvestmentConstraint {
+                addition_limit: Some(Capacity(20.0)),
+                total_capacity_limit: Some(Capacity(200.0)),
             }),
         );
         let commodity_id = "commodity".into();
         let process_id = process.id.clone();
         let agent = agent_with_process(process, &region_id, &commodity_id);
 
-        let result = collect_agent_limits(
+        let (addition_limits, total_limits) =
+            collect_agent_limits(&agent, &region_id, &commodity_id, 2015);
+        assert_eq!(addition_limits.get(&process_id), Some(&Capacity(10.0)));
+        assert_eq!(total_limits.get(&process_id), Some(&Capacity(100.0)));
+
+        let options = collect_asset_options(
+            AgentRunMode::Invest,
             &agent,
+            Vec::new(),
             &region_id,
             &commodity_id,
             2015,
-            Dimensionless(0.5),
-            Process::agent_addition_limit,
+            &IndexSet::new(),
         );
+        assert_eq!(options.addition_limits, addition_limits);
+        assert_eq!(options.total_limits, total_limits);
 
-        assert_eq!(result.get(&process_id), Some(&Capacity(5.0)));
-
-        let result = collect_agent_limits(
-            &agent,
-            &region_id,
-            &commodity_id,
-            2015,
-            Dimensionless(0.5),
-            Process::agent_total_limit,
-        );
-
-        assert_eq!(result.get(&process_id), Some(&Capacity(50.0)));
+        let other_agent = Agent {
+            id: "agent2".into(),
+            ..agent
+        };
+        let (addition_limits, total_limits) =
+            collect_agent_limits(&other_agent, &region_id, &commodity_id, 2015);
+        assert_eq!(addition_limits.get(&process_id), Some(&Capacity(20.0)));
+        assert_eq!(total_limits.get(&process_id), Some(&Capacity(200.0)));
     }
 
     #[rstest]
@@ -742,14 +732,7 @@ mod tests {
         let process_id = process.id.clone();
         let agent = agent_with_process(process, &region_id, &commodity_id);
 
-        let result = collect_agent_limits(
-            &agent,
-            &region_id,
-            &commodity_id,
-            2015,
-            Dimensionless(1.0),
-            Process::agent_addition_limit,
-        );
+        let (result, _) = collect_agent_limits(&agent, &region_id, &commodity_id, 2015);
 
         assert!(!result.contains_key(&process_id));
     }
