@@ -66,37 +66,42 @@ pub struct Prices {
 
 /// Calculate commodity prices from the solutions to dispatch optimisations.
 ///
-/// This extracts the activities of existing assets from `solution_without_candidates` and the
-/// shadow prices from `solution_with_candidates`, then calls [`calculate_prices`].
+/// This extracts the activities of existing assets from `activity_solution` and the shadow prices
+/// from `shadow_price_solution`, then calls [`calculate_prices`].
+///
+/// The two solutions may be the same. Ideally `shadow_price_solution` is a run that included
+/// `candidates`, so that shadow prices are available for commodities not produced/consumed by any
+/// existing assets. `activity_solution` is normally a run with existing assets only, but any
+/// solution works as only the activities of existing assets are used.
 ///
 /// # Arguments
 ///
 /// * `model` - The model
-/// * `solution_without_candidates` - Solution to dispatch optimisation without candidates
-/// * `solution_with_candidates` - Solution to dispatch optimisation with candidates
-/// * `candidates` - The candidate assets included in `solution_with_candidates`, if any
+/// * `activity_solution` - Solution from which the activities of existing assets are taken
+/// * `shadow_price_solution` - Solution from which commodity shadow prices are taken
+/// * `candidates` - Candidate assets to consider when calculating prices, if any
 /// * `previous_prices` - Prices from the previous year or ironing-out iteration, used to seed
 ///   price calculations for cyclic markets
 /// * `year` - The year for which prices are being calculated
 pub fn calculate_prices_from_solutions(
     model: &Model,
-    solution_without_candidates: &Solution,
-    solution_with_candidates: &Solution,
+    activity_solution: &Solution,
+    shadow_price_solution: &Solution,
     candidates: &[AssetRef],
     previous_prices: &Prices,
     year: u32,
 ) -> Result<Prices> {
     let mut prices = calculate_prices(
         model,
-        &solution_without_candidates.activity_map_for_existing(),
+        &activity_solution.activity_map_for_existing(),
         candidates,
         previous_prices,
         year,
     )?;
 
-    // Shadow prices come from the solution _with_ candidates, so that we can get them for
-    // commodities not produced/consumed by any existing assets.
-    prices.shadow = PriceMap::from_iter(solution_with_candidates.iter_commodity_balance_duals());
+    // Shadow prices come from the solution that includes candidates (if any), so that we can get
+    // them for commodities not produced/consumed by any existing assets.
+    prices.shadow = PriceMap::from_iter(shadow_price_solution.iter_commodity_balance_duals());
     Ok(prices)
 }
 
@@ -1318,7 +1323,7 @@ mod tests {
         MoneyPerCapacityPerYear, MoneyPerFlow,
     };
     use float_cmp::assert_approx_eq;
-    use indexmap::{IndexMap, IndexSet};
+    use indexmap::{IndexMap, IndexSet, indexmap};
     use rstest::rstest;
     use std::collections::{HashMap, HashSet};
     use std::path::PathBuf;
@@ -1636,9 +1641,7 @@ mod tests {
         #[case] expected: MoneyPerFlow,
     ) {
         // With no assets, nothing overwrites the seed
-        let commodities: CommodityMap = [(commodity_id.clone(), Arc::new(sed_commodity))]
-            .into_iter()
-            .collect();
+        let commodities = indexmap! {commodity_id.clone() => Arc::new(sed_commodity)};
         let model = Model {
             model_path: PathBuf::default(),
             parameters: ModelParameters::default(),
