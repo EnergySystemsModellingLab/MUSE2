@@ -488,6 +488,9 @@ src/process.rs
   s_f6e10436c60552::t_51151cf0ef57cf 645,667,689,713,729,746,770,794,1063
 src/simulation/agent/population.rs
   s_4b2144db0d7561::t_089b406cc14599 1-7,9-32
+  h_e76403a1cd4bf1 8
+src/simulation/agent.rs
+  h_e76403a1cd4bf1 19,132
 ---
 {
   "schema_version": "authorship/3.0.0",
