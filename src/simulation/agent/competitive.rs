@@ -128,15 +128,13 @@ pub fn get_candidate_assets<'a>(
             Asset::new_candidate(process.clone(), region_id.clone(), Capacity(0.0), year).unwrap();
 
         // Set capacity of the candidate for investment appraisal
-        let tranche_size = if let Some(tranche_size) = asset.process().tranche_size {
-            // For processes with a defined tranche size, take this
-            tranche_size
-        } else {
-            // Otherwise, infer the tranche size from demand and the capacity_tranche_fraction.
+        let tranche_size = asset.process().tranche_size.unwrap_or_else(|| {
+            // If the process doesn't have a defined tranche size, infer the tranche size from
+            // demand and the capacity_tranche_fraction.
             let capacity_scale =
                 calculate_candidate_asset_capacity_scale(&asset, commodity, demand);
             capacity_scale * capacity_tranche_fraction
-        };
+        });
         let asset_capacity = AssetCapacity::single(tranche_size);
         asset.set_capacity(asset_capacity);
         asset.into()
@@ -261,7 +259,10 @@ pub fn select_best_assets(
             solve_for_assets(model, &selected_assets, commodity, &coefficients, demand)?;
     }
 
-    let has_options = !opt_assets.is_empty();
+    // Remember whether or not there were asset options to begin with (this will affect error
+    // messages, where relevant)
+    let had_options = !opt_assets.is_empty();
+
     while is_any_remaining_demand(
         &unmet_demand,
         model.parameters.remaining_demand_absolute_tolerance,
@@ -276,7 +277,7 @@ pub fn select_best_assets(
         remove_assets_exceeding_agent_limits(&mut opt_assets, &remaining_agent_total_limits, false);
         if opt_assets.is_empty() {
             return Err(no_options_error(
-                has_options,
+                had_options,
                 agent,
                 commodity,
                 region_id,
@@ -405,13 +406,13 @@ fn finalise_selection(
 
 /// Create the error for when demand remains but there are no asset options left to appraise
 fn no_options_error(
-    has_options: bool,
+    had_options: bool,
     agent: &Agent,
     commodity: &Commodity,
     region_id: &RegionID,
     year: u32,
 ) -> anyhow::Error {
-    if has_options {
+    if had_options {
         anyhow!(
             "Failed to meet demand for commodity '{}' in region '{region_id}' with provided \
             investment options. This may be due to overly restrictive process investment \
