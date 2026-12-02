@@ -1,0 +1,15 @@
+src/simulation/orchestration.rs
+  h_e76403a1cd4bf1 170,208,243-247,318
+  h_e76403a1cd4bf1 294,302,315-317,319
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "a742735ea2dd1653b8d1f49561a6f2bfc45d13f0",
+  "prompts": {},
+  "humans": {
+    "h_e76403a1cd4bf1": {
+      "author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    }
+  }
+}

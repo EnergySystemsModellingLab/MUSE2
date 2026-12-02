@@ -1,0 +1,15 @@
+src/cli.rs
+  h_e76403a1cd4bf1 218
+  h_e76403a1cd4bf1 7
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "a4787042dd69c0d22b42415c3e3d9aa5cad6bf75",
+  "prompts": {},
+  "humans": {
+    "h_e76403a1cd4bf1": {
+      "author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    }
+  }
+}
