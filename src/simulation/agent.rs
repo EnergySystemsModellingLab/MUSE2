@@ -55,6 +55,12 @@ impl Selection {
                 .all(|(_, new)| activity.keys().any(|(asset, _)| asset == new)),
             "All selected assets must have activities"
         );
+        debug_assert!(
+            activity
+                .keys()
+                .all(|(asset, _)| selected.iter().any(|(_, new)| asset == new)),
+            "Activities must only be provided for selected assets"
+        );
         let assets = selected.into_iter().map(|(_, new)| new).collect();
 
         Self { assets, activity }
