@@ -1,0 +1,27 @@
+src/simulation/agent/competitive.rs
+  h_e76403a1cd4bf1 132-133,262-265,280,409,415
+  s_724325d1a02c2c::t_74cf0b2fa31c2c 131,137
+src/graph/investment.rs
+  s_724325d1a02c2c::t_760143aff5c009 160
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d1e0d85a0a4799f660500eef60c920764cca527f",
+  "prompts": {},
+  "humans": {
+    "h_e76403a1cd4bf1": {
+      "author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    }
+  },
+  "sessions": {
+    "s_724325d1a02c2c": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "c2582f14-1b63-4726-bc89-e33cfa140d1d",
+        "model": "unknown"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    }
+  }
+}
