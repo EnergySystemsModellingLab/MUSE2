@@ -68,10 +68,8 @@ pub fn run_agent(
     year: u32,
     writer: Option<&mut DebugDataWriter>,
 ) -> Result<Selection> {
-    // Committed assets come first, followed by existing and candidate assets
-    let num_committed = options.committed.len();
-    let opt_assets = chain!(
-        options.committed.iter().cloned(),
+    // Assets whose capacity is chosen by the optimisation
+    let selectable = chain!(
         options.existing.iter().cloned(),
         get_candidate_assets(&options.processes, region_id, year),
     )
@@ -81,7 +79,7 @@ pub fn run_agent(
     let commodity_id = &commodity.id;
 
     // With no assets there is nothing to optimise (the LP would be empty)
-    if opt_assets.is_empty() {
+    if options.committed.is_empty() && selectable.is_empty() {
         let tolerance = model.parameters.remaining_demand_absolute_tolerance;
         ensure!(
             demand.values().all(|flow| *flow <= tolerance),
@@ -94,8 +92,8 @@ pub fn run_agent(
     // Perform optimisation
     let results = perform_optimisation(
         model,
-        &opt_assets,
-        num_committed,
+        &options.committed,
+        &selectable,
         commodity,
         prices,
         year,
@@ -134,8 +132,9 @@ pub fn run_agent(
         .iter()
         .map(|asset| (asset.clone(), asset.clone()))
         .collect::<Vec<_>>();
-    for (asset, result) in results.capacities.iter().skip(num_committed) {
+    for asset in &selectable {
         // Solver noise can give tiny negative values
+        let result = results.capacities[asset];
         let capacity = asset
             .capacity()
             .copy_type_rounded_up(result.max(Capacity(0.0)));

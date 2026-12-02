@@ -12,6 +12,7 @@ use crate::units::{Activity, Capacity};
 use anyhow::{Context, Result};
 use highs::{RowProblem as Problem, Sense};
 use indexmap::IndexMap;
+use itertools::{Itertools, chain};
 use std::collections::HashMap;
 
 use super::constraints::{
@@ -43,37 +44,38 @@ pub struct ResultsMap {
 /// - for existing assets, their total capacity, including any mothballed capacity (they can be
 ///   reduced, but not increased)
 ///
-/// The first `num_committed` assets are committed: their capacity is fixed at their active capacity.
+/// Committed assets have their capacity fixed at their active capacity. Variables are added for
+/// committed assets first, then for selectable assets.
 fn add_capacity_vars(
     problem: &mut Problem,
-    assets: &[AssetRef],
-    num_committed: usize,
+    committed: &[AssetRef],
+    selectable: &[AssetRef],
     addition_limits: &HashMap<ProcessID, Capacity>,
 ) -> IndexMap<AssetRef, Variable> {
     assert!(problem.num_cols() > 0); // must come after activity variables
-    assets
-        .iter()
-        .enumerate()
-        .map(|(i, asset)| {
-            let cost = annual_fixed_cost(asset).value();
-            let var = if i < num_committed {
-                // For committed assets, only consider non-mothballed (active) capacity
-                let capacity = asset.active_capacity().value();
-                problem.add_column(cost, capacity..=capacity)
-            } else if asset.is_candidate() {
-                match addition_limits.get(asset.process_id()) {
-                    Some(limit) => problem.add_column(cost, 0.0..=limit.value()),
-                    None => problem.add_column(cost, 0.0..),
-                }
-            } else {
-                // We allow non-committed existing assets to be de-mothballed, so use the whole
-                // capacity
-                let capacity = asset.total_capacity().value();
-                problem.add_column(cost, 0.0..=capacity)
-            };
-            (asset.clone(), var)
-        })
-        .collect()
+    let mut vars = IndexMap::new();
+    for asset in committed {
+        let cost = annual_fixed_cost(asset).value();
+        // For committed assets, only consider non-mothballed (active) capacity
+        let capacity = asset.active_capacity().value();
+        vars.insert(asset.clone(), problem.add_column(cost, capacity..=capacity));
+    }
+    for asset in selectable {
+        let cost = annual_fixed_cost(asset).value();
+        let var = if asset.is_candidate() {
+            match addition_limits.get(asset.process_id()) {
+                Some(limit) => problem.add_column(cost, 0.0..=limit.value()),
+                None => problem.add_column(cost, 0.0..),
+            }
+        } else {
+            // We allow non-committed existing assets to be de-mothballed, so use the whole
+            // capacity
+            let capacity = asset.total_capacity().value();
+            problem.add_column(cost, 0.0..=capacity)
+        };
+        vars.insert(asset.clone(), var);
+    }
+    vars
 }
 
 /// Adds activity variables to the problem, one per time slice.
@@ -137,12 +139,13 @@ fn add_constraints(
 
 /// Performs optimisation for the given assets, given the prices and demand.
 ///
-/// The first `num_committed` assets are committed and have fixed capacity.
+/// Committed assets have fixed capacity, whereas the capacities of `selectable` assets are chosen
+/// by the optimisation.
 #[allow(clippy::too_many_arguments)]
 pub fn perform_optimisation(
     model: &Model,
-    assets: &[AssetRef],
-    num_committed: usize,
+    committed: &[AssetRef],
+    selectable: &[AssetRef],
     commodity: &Commodity,
     prices: &Prices,
     year: u32,
@@ -151,10 +154,12 @@ pub fn perform_optimisation(
     demand: &DemandMap,
 ) -> Result<ResultsMap> {
     // Create problem
+    let assets = chain(committed, selectable).cloned().collect_vec();
+    let assets = &assets;
     let mut problem = Problem::default();
     let activity_vars =
         add_activity_vars(&mut problem, assets, &model.time_slice_info, prices, year);
-    let capacity_vars = add_capacity_vars(&mut problem, assets, num_committed, addition_limits); // must come after activity vars
+    let capacity_vars = add_capacity_vars(&mut problem, committed, selectable, addition_limits); // must come after activity vars
 
     // Add constraints
     add_constraints(
