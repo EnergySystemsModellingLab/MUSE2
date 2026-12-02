@@ -4,7 +4,7 @@ use crate::asset::{Asset, AssetID, AssetRef};
 use crate::commodity::CommodityID;
 use crate::process::ProcessID;
 use crate::region::RegionID;
-use crate::simulation::activity::FlowMap;
+use crate::simulation::FlowMap;
 use crate::simulation::dispatch::Solution;
 use crate::simulation::prices::PriceMap;
 use crate::time_slice::TimeSliceID;

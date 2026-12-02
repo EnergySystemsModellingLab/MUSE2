@@ -9,7 +9,7 @@ use crate::asset::{AssetRef, group_dispatch_equivalent_assets};
 use crate::commodity::Commodity;
 use crate::model::Model;
 use crate::optimisation::{ModelError, apply_highs_options_from_toml, solve_optimal};
-use crate::simulation::activity::ActivityMap;
+use crate::simulation::ActivityMap;
 use crate::simulation::agent::DemandMap;
 use crate::time_slice::{TimeSliceID, TimeSliceInfo};
 use crate::units::{Activity, Flow};

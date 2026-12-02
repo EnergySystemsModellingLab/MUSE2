@@ -16,7 +16,7 @@ use crate::model::Model;
 use crate::output::DebugDataWriter;
 use crate::process::{Process, ProcessID};
 use crate::region::RegionID;
-use crate::simulation::activity::ActivityMap;
+use crate::simulation::ActivityMap;
 use crate::simulation::agent::Selection;
 use crate::simulation::agent::{AssetOptions, DemandMap};
 use crate::simulation::prices::Prices;

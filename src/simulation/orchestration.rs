@@ -1,5 +1,5 @@
 //! Coordinates agent runs across markets and planning years.
-use super::activity::FlowMap;
+use super::FlowMap;
 use super::agent::run_agent;
 use super::agent::{AllDemandMap, AssetOptions, DemandMap, Selection};
 use super::dispatch::DispatchRun;

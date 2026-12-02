@@ -1,5 +1,5 @@
 //! Code for running agent optimisations.
-use super::activity::{ActivityMap, FlowMap, create_flow_map};
+use super::{ActivityMap, FlowMap, create_flow_map};
 use crate::agent::{Agent, AgentType};
 use crate::asset::AssetRef;
 use crate::commodity::{Commodity, CommodityID};
