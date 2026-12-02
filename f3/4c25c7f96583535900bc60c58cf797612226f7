@@ -3,7 +3,7 @@ src/simulation/dispatch/constraints.rs
 src/simulation/dispatch.rs
   h_e76403a1cd4bf1 13
 src/simulation/market.rs
-  h_e76403a1cd4bf1 12
+  h_e76403a1cd4bf1 12,15
   h_e76403a1cd4bf1 3
 src/simulation.rs
   h_e76403a1cd4bf1 19-20
