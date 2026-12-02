@@ -1,0 +1,17 @@
+Cargo.toml
+  h_e76403a1cd4bf1 87
+  h_e76403a1cd4bf1 20,23,25,32,34,48,50,53,57-58
+benches/competitive.rs
+  h_e76403a1cd4bf1 1-3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "157ea07c67ed8fa4eaeff9d54cd6f2a29b0a8861",
+  "prompts": {},
+  "humans": {
+    "h_e76403a1cd4bf1": {
+      "author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    }
+  }
+}
