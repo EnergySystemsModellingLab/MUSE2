@@ -1,0 +1,15 @@
+src/simulation/agent.rs
+  h_e76403a1cd4bf1 282,287
+  h_e76403a1cd4bf1 4-5,11,13,284-286
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "564f7c0d0c1006922faf32aa0c94b83e78d6beee",
+  "prompts": {},
+  "humans": {
+    "h_e76403a1cd4bf1": {
+      "author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    }
+  }
+}
