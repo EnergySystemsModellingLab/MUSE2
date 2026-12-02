@@ -3,7 +3,7 @@ use crate::asset::{Asset, AssetPool, AssetRef};
 use crate::model::Model;
 use crate::output::DataWriter;
 use crate::process::ProcessMap;
-use crate::simulation::prices::{Prices, calculate_prices};
+use crate::simulation::prices::{Prices, calculate_prices_from_solutions};
 use crate::timeit::DispatchTimer;
 use crate::units::Capacity;
 use anyhow::{Context, Result};
@@ -192,7 +192,7 @@ fn run_dispatch_for_year(
 
     // Run dispatch optimisation with existing assets only, if there are any. If not, then assume no
     // flows (i.e. all are zero)
-    let (solution_existing, flow_map) = if assets.is_empty() {
+    let (solution_with_existing, flow_map) = if assets.is_empty() {
         (None, FlowMap::default())
     } else {
         let solution = DispatchRun::new(model, assets, year, &market_demands)
@@ -217,17 +217,27 @@ fn run_dispatch_for_year(
     // that includes them; otherwise use the existing solution alone. If there were no assets at
     // all, return empty prices.
     let prices = match (
-        solution_existing.as_ref(),
+        solution_with_existing.as_ref(),
         solution_with_candidates.as_ref(),
     ) {
         (None, None) => Prices::default(),
-        (Some(existing), None) => calculate_prices(model, existing, existing, year)?,
-        (Some(existing), Some(with_candidates)) => {
-            calculate_prices(model, existing, with_candidates, year)?
+        (Some(with_existing), None) => {
+            calculate_prices_from_solutions(model, with_existing, with_existing, candidates, year)?
         }
-        (None, Some(with_candidates)) => {
-            calculate_prices(model, with_candidates, with_candidates, year)?
-        }
+        (Some(with_existing), Some(with_candidates)) => calculate_prices_from_solutions(
+            model,
+            with_existing,
+            with_candidates,
+            candidates,
+            year,
+        )?,
+        (None, Some(with_candidates)) => calculate_prices_from_solutions(
+            model,
+            with_candidates,
+            with_candidates,
+            candidates,
+            year,
+        )?,
     };
 
     Ok((prices, flow_map))
