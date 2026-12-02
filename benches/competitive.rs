@@ -1,6 +1,6 @@
-//! Benchmark for [`run_agent`], which is responsible for iteratively choosing the best
-//! assets (from among existing and candidate assets) to meet demand for a given commodity/region
-//! market during agent investment.
+//! Benchmark for the competitive algorithm [`run_agent`], which is responsible for iteratively
+//! choosing the best assets (from among existing and candidate assets) to meet demand for a given
+//! commodity/region market during agent investment.
 use criterion::{BatchSize, BenchmarkId, Criterion, criterion_group, criterion_main};
 use muse2::asset::{AssetIterator, AssetPool, AssetRef};
 use muse2::example::Example;
