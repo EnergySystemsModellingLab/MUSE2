@@ -1,0 +1,27 @@
+src/simulation/prices.rs
+  s_7a3e5f1f8baee9::t_753c914126669e 88-89,96
+  s_7a3e5f1f8baee9::t_40a82cfa498d5f 102-104
+  s_7a3e5f1f8baee9::t_eb875364b7534a 69-75,80-82
+  h_e76403a1cd4bf1 1326,1644
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "311f9090ee23197477e6553c1e0adf2865d70837",
+  "prompts": {},
+  "humans": {
+    "h_e76403a1cd4bf1": {
+      "author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    }
+  },
+  "sessions": {
+    "s_7a3e5f1f8baee9": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "e1f8d5b5-8449-4bc1-aada-0d89fb3c49aa",
+        "model": "unknown"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    }
+  }
+}
