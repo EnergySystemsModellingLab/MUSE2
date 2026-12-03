@@ -1,0 +1,19 @@
+src/simulation/agent.rs
+  s_876de10f2cda64::t_9b32650284012b 58-63
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "4928196bc1f005ff0afa499b7954092cc8e83971",
+  "prompts": {},
+  "sessions": {
+    "s_876de10f2cda64": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "80a92322-bfe6-4d5a-8ce3-a0c939c4a222",
+        "model": "unknown"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    }
+  }
+}

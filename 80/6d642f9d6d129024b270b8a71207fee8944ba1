@@ -1,0 +1,38 @@
+src/simulation/orchestration.rs
+  s_724325d1a02c2c::t_65733067c92c8a 2
+src/simulation/prices.rs
+  s_724325d1a02c2c::t_65733067c92c8a 8
+src/simulation/agent/portfolio/optimisation.rs
+  s_724325d1a02c2c::t_65733067c92c8a 7
+src/simulation/agent/competitive/optimisation.rs
+  s_724325d1a02c2c::t_65733067c92c8a 12
+src/simulation/dispatch.rs
+  s_724325d1a02c2c::t_410d2f652d12ed 12
+src/simulation/agent/competitive.rs
+  s_724325d1a02c2c::t_65733067c92c8a 19
+src/simulation/agent/competitive/metrics.rs
+  s_724325d1a02c2c::t_65733067c92c8a 10
+src/output.rs
+  s_724325d1a02c2c::t_65733067c92c8a 7
+src/simulation/agent.rs
+  s_724325d1a02c2c::t_65733067c92c8a 2
+src/simulation.rs
+  s_724325d1a02c2c::t_65733067c92c8a 3,8,10,13,27-49
+  s_724325d1a02c2c::t_04646e4dc81026 50
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "806d642f9d6d129024b270b8a71207fee8944ba1",
+  "prompts": {},
+  "sessions": {
+    "s_724325d1a02c2c": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "c2582f14-1b63-4726-bc89-e33cfa140d1d",
+        "model": "unknown"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    }
+  }
+}
