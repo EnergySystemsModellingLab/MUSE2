@@ -7,14 +7,13 @@ use crate::asset::{Asset, AssetCapacity, AssetRef};
 use crate::commodity::Commodity;
 use crate::model::Model;
 use crate::output::DebugDataWriter;
-use crate::process::{Process, ProcessID};
+use crate::process::Process;
 use crate::region::RegionID;
 use crate::simulation::agent::{AssetOptions, DemandMap, Selection};
 use crate::simulation::prices::Prices;
 use crate::units::Capacity;
 use anyhow::{Context, Result, ensure};
 use itertools::chain;
-use std::collections::HashMap;
 use std::sync::Arc;
 
 mod constraints;
@@ -38,9 +37,8 @@ use output::write_debug_info;
 /// * `commodity` - The commodity for which demand must be met
 /// * `region_id` - The region
 /// * `demand` - The agent's share of demand for the commodity in the region
-/// * `options` - Committed assets, existing assets and processes available to the agent
-/// * `agent_addition_limits` - The agent's share of addition limits for candidate processes
-/// * `agent_total_limits` - The agent's share of total capacity limits for processes
+/// * `options` - Committed assets, existing assets, processes and capacity limits available to the
+///   agent
 /// * `prices` - Commodity prices from the previous full system dispatch
 /// * `year` - Current milestone year
 /// * `debug_writer` - Optional debug writer
@@ -51,10 +49,6 @@ use output::write_debug_info;
 /// their activities from the optimisation, or an error. An error is also returned if demand cannot
 /// be met.
 #[allow(clippy::too_many_arguments)]
-#[allow(
-    clippy::needless_pass_by_value,
-    reason = "Match competitive::run_agent for shared function-pointer dispatch"
-)]
 pub fn run_agent(
     model: &Model,
     agent: &Agent,
@@ -62,16 +56,12 @@ pub fn run_agent(
     region_id: &RegionID,
     demand: &DemandMap,
     options: &AssetOptions,
-    agent_addition_limits: HashMap<ProcessID, Capacity>,
-    agent_total_limits: HashMap<ProcessID, Capacity>,
     prices: &Prices,
     year: u32,
     writer: Option<&mut DebugDataWriter>,
 ) -> Result<Selection> {
-    // Committed assets come first, followed by existing and candidate assets
-    let num_committed = options.committed.len();
-    let opt_assets = chain!(
-        options.committed.iter().cloned(),
+    // Assets whose capacity is chosen by the optimisation
+    let selectable = chain!(
         options.existing.iter().cloned(),
         get_candidate_assets(&options.processes, region_id, year),
     )
@@ -81,7 +71,7 @@ pub fn run_agent(
     let commodity_id = &commodity.id;
 
     // With no assets there is nothing to optimise (the LP would be empty)
-    if opt_assets.is_empty() {
+    if options.committed.is_empty() && selectable.is_empty() {
         let tolerance = model.parameters.remaining_demand_absolute_tolerance;
         ensure!(
             demand.values().all(|flow| *flow <= tolerance),
@@ -94,13 +84,13 @@ pub fn run_agent(
     // Perform optimisation
     let results = perform_optimisation(
         model,
-        &opt_assets,
-        num_committed,
+        &options.committed,
+        &selectable,
         commodity,
         prices,
         year,
-        &agent_addition_limits,
-        &agent_total_limits,
+        &options.addition_limits,
+        &options.total_limits,
         demand,
     )
     .with_context(|| {
@@ -134,8 +124,9 @@ pub fn run_agent(
         .iter()
         .map(|asset| (asset.clone(), asset.clone()))
         .collect::<Vec<_>>();
-    for (asset, result) in results.capacities.iter().skip(num_committed) {
+    for asset in &selectable {
         // Solver noise can give tiny negative values
+        let result = results.capacities[asset];
         let capacity = asset
             .capacity()
             .copy_type_rounded_up(result.max(Capacity(0.0)));
@@ -227,8 +218,6 @@ mod tests {
             &region_id,
             &demand,
             &options,
-            HashMap::new(),
-            HashMap::new(),
             &Prices::default(),
             year,
             writer.debug_writer(),

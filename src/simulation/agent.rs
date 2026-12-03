@@ -1,5 +1,5 @@
 //! Code for running agent optimisations.
-use super::activity::{ActivityMap, FlowMap, create_flow_map};
+use super::{ActivityMap, FlowMap, create_flow_map};
 use crate::agent::{Agent, AgentType};
 use crate::asset::AssetRef;
 use crate::commodity::{Commodity, CommodityID};
@@ -55,6 +55,12 @@ impl Selection {
                 .all(|(_, new)| activity.keys().any(|(asset, _)| asset == new)),
             "All selected assets must have activities"
         );
+        debug_assert!(
+            activity
+                .keys()
+                .all(|(asset, _)| selected.iter().any(|(_, new)| asset == new)),
+            "Activities must only be provided for selected assets"
+        );
         let assets = selected.into_iter().map(|(_, new)| new).collect();
 
         Self { assets, activity }
@@ -97,7 +103,8 @@ impl Selection {
     }
 }
 
-/// The assets and processes available to an agent to meet its share of demand for one market
+/// The assets and processes available to an agent to meet its share of demand for one market, along
+/// with the capacity limits which apply to them
 #[derive(Default)]
 pub struct AssetOptions {
     /// Assets with fixed capacity: they are dispatched but cannot be expanded, reduced or mothballed
@@ -106,6 +113,10 @@ pub struct AssetOptions {
     pub existing: Vec<AssetRef>,
     /// Processes from which the algorithm may create candidate assets
     pub processes: Vec<Arc<Process>>,
+    /// The agent's share of addition limits for candidate processes
+    pub addition_limits: HashMap<ProcessID, Capacity>,
+    /// The agent's share of total capacity limits for processes
+    pub total_limits: HashMap<ProcessID, Capacity>,
 }
 
 /// Demand for a given combination of commodity, region and time-slice selection
@@ -120,8 +131,6 @@ pub fn run_agent(
     region_id: &RegionID,
     demand: &DemandMap,
     options: &AssetOptions,
-    agent_addition_limits: HashMap<ProcessID, Capacity>,
-    agent_total_limits: HashMap<ProcessID, Capacity>,
     prices: &Prices,
     year: u32,
     debug_writer: Option<&mut DebugDataWriter>,
@@ -137,8 +146,6 @@ pub fn run_agent(
         region_id,
         demand,
         options,
-        agent_addition_limits,
-        agent_total_limits,
         prices,
         year,
         debug_writer,

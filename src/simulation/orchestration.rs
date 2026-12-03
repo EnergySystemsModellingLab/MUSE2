@@ -1,5 +1,5 @@
 //! Coordinates agent runs across markets and planning years.
-use super::activity::FlowMap;
+use super::FlowMap;
 use super::agent::run_agent;
 use super::agent::{AllDemandMap, AssetOptions, DemandMap, Selection};
 use super::dispatch::DispatchRun;
@@ -171,54 +171,16 @@ pub fn run_agents_for_single_market(
             .cloned()
             .collect();
 
-        let (options, agent_addition_limits, agent_total_limits) = match mode {
-            AgentRunMode::Dispatch => (
-                AssetOptions {
-                    committed: agent_assets,
-                    existing: Vec::new(),
-                    processes: Vec::new(),
-                },
-                HashMap::new(),
-                HashMap::new(),
-            ),
-            AgentRunMode::Invest => {
-                // Calculate the agent's share of addition limits for candidate processes
-                let agent_addition_limits = collect_agent_limits(
-                    agent,
-                    region_id,
-                    commodity_id,
-                    year,
-                    commodity_portion,
-                    Process::agent_addition_limit,
-                );
-
-                // Calculate the agent's share of total capacity limits for all processes
-                let agent_total_limits = collect_agent_limits(
-                    agent,
-                    region_id,
-                    commodity_id,
-                    year,
-                    commodity_portion,
-                    Process::agent_total_limit,
-                );
-
-                // Filter available assets and processes before running the agent
-                let options = AssetOptions {
-                    committed: Vec::new(),
-                    existing: agent_assets
-                        .iter()
-                        .filter(|asset| !excluded_processes.contains(asset.process_id()))
-                        .cloned()
-                        .collect(),
-                    processes: agent
-                        .iter_search_space(region_id, commodity_id, year)
-                        .filter(|process| !excluded_processes.contains(&process.id))
-                        .cloned()
-                        .collect(),
-                };
-                (options, agent_addition_limits, agent_total_limits)
-            }
-        };
+        let options = collect_asset_options(
+            mode,
+            agent,
+            agent_assets,
+            region_id,
+            commodity_id,
+            year,
+            commodity_portion,
+            excluded_processes,
+        );
 
         // Choose assets from among existing pool and candidates
         let selection = run_agent(
@@ -228,8 +190,6 @@ pub fn run_agents_for_single_market(
             region_id,
             &demand_portion_for_market,
             &options,
-            agent_addition_limits,
-            agent_total_limits,
             prices,
             year,
             writer.debug_writer(),
@@ -443,6 +403,70 @@ where
 
         Some((agent, *portion))
     })
+}
+
+/// Builds the assets, processes and capacity limits available to an agent for a given market.
+///
+/// In `Dispatch` mode, all of the agent's assets are committed and there are no candidate processes
+/// or limits. In `Invest` mode, the agent's assets and search-space processes are available for
+/// selection (excluding any in `excluded_processes`), along with the agent's share of the addition
+/// and total capacity limits.
+///
+/// # Arguments
+///
+/// * `mode` – Whether agents dispatch committed assets or make investment decisions.
+/// * `agent` – Agent for which options are collected.
+/// * `agent_assets` – Assets owned by the agent which are relevant to this market.
+/// * `region_id` – Region of the market.
+/// * `commodity_id` – Commodity of the market.
+/// * `year` – Milestone year being solved.
+/// * `commodity_portion` – Agent's fractional share of commodity demand, used to scale limits.
+/// * `excluded_processes` – Processes which must not be selected in `Invest` mode.
+#[allow(clippy::too_many_arguments)]
+fn collect_asset_options(
+    mode: AgentRunMode,
+    agent: &Agent,
+    agent_assets: Vec<AssetRef>,
+    region_id: &RegionID,
+    commodity_id: &CommodityID,
+    year: u32,
+    commodity_portion: Dimensionless,
+    excluded_processes: &IndexSet<ProcessID>,
+) -> AssetOptions {
+    match mode {
+        AgentRunMode::Dispatch => AssetOptions {
+            committed: agent_assets,
+            ..AssetOptions::default()
+        },
+        AgentRunMode::Invest => AssetOptions {
+            existing: agent_assets
+                .into_iter()
+                .filter(|asset| !excluded_processes.contains(asset.process_id()))
+                .collect(),
+            processes: agent
+                .iter_search_space(region_id, commodity_id, year)
+                .filter(|process| !excluded_processes.contains(&process.id))
+                .cloned()
+                .collect(),
+            addition_limits: collect_agent_limits(
+                agent,
+                region_id,
+                commodity_id,
+                year,
+                commodity_portion,
+                Process::agent_addition_limit,
+            ),
+            total_limits: collect_agent_limits(
+                agent,
+                region_id,
+                commodity_id,
+                year,
+                commodity_portion,
+                Process::agent_total_limit,
+            ),
+            ..AssetOptions::default()
+        },
+    }
 }
 
 /// Collects capacity limits for all processes in the agent's search space for a given market.

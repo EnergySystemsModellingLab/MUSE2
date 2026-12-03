@@ -5,7 +5,7 @@ use crate::asset::AssetRef;
 use crate::commodity::{CommodityID, CommodityMap, CommodityType, PricingStrategy};
 use crate::model::Model;
 use crate::region::RegionID;
-use crate::simulation::activity::ActivityMap;
+use crate::simulation::ActivityMap;
 use crate::simulation::dispatch::Solution;
 use crate::simulation::market::MarketSet;
 use crate::time_slice::{TimeSliceID, TimeSliceInfo, TimeSliceSelection};

@@ -7,7 +7,7 @@ use crate::asset::{Asset, AssetRef};
 use crate::commodity::Commodity;
 use crate::finance::{lcox, snas};
 use crate::model::Model;
-use crate::simulation::activity::ActivityMap;
+use crate::simulation::ActivityMap;
 use crate::simulation::agent::DemandMap;
 use crate::time_slice::TimeSliceID;
 use crate::units::{Activity, MoneyPerActivity, MoneyPerCapacity};

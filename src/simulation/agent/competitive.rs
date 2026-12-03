@@ -16,7 +16,7 @@ use crate::model::Model;
 use crate::output::DebugDataWriter;
 use crate::process::{Process, ProcessID};
 use crate::region::RegionID;
-use crate::simulation::activity::ActivityMap;
+use crate::simulation::ActivityMap;
 use crate::simulation::agent::Selection;
 use crate::simulation::agent::{AssetOptions, DemandMap};
 use crate::simulation::prices::Prices;
@@ -50,9 +50,8 @@ use std::sync::Arc;
 /// * `commodity` - The commodity for which demand must be met
 /// * `region_id` - The region
 /// * `demand` - The agent's share of demand for the commodity in the region
-/// * `options` - Committed assets, existing assets and processes available to the agent
-/// * `agent_addition_limits` - The agent's share of addition limits for candidate processes
-/// * `agent_total_limits` - The agent's share of total capacity limits for processes
+/// * `options` - Committed assets, existing assets, processes and capacity limits available to the
+///   agent
 /// * `prices` - Commodity prices from the previous full system dispatch
 /// * `year` - Current milestone year
 /// * `debug_writer` - Optional debug writer
@@ -62,7 +61,7 @@ use std::sync::Arc;
 /// The assets selected (including committed assets and retained commissioned assets) along with
 /// their activities from the final appraisal round, or an error. An error is also returned if
 /// demand cannot be met.
-#[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments, clippy::too_many_lines)]
 pub fn run_agent(
     model: &Model,
     agent: &Agent,
@@ -70,14 +69,14 @@ pub fn run_agent(
     region_id: &RegionID,
     demand: &DemandMap,
     options: &AssetOptions,
-    agent_addition_limits: HashMap<ProcessID, Capacity>,
-    agent_total_limits: HashMap<ProcessID, Capacity>,
     prices: &Prices,
     year: u32,
-    debug_writer: Option<&mut DebugDataWriter>,
+    mut debug_writer: Option<&mut DebugDataWriter>,
 ) -> Result<Selection> {
+    let committed_assets = &options.committed;
+
     // Existing and candidate assets from which to choose
-    let opt_assets = chain(
+    let mut opt_assets = chain(
         options.existing.iter().cloned(),
         get_candidate_assets(
             demand,
@@ -90,149 +89,15 @@ pub fn run_agent(
     )
     .collect::<Vec<_>>();
 
-    select_best_assets(
-        model,
-        &options.committed,
-        opt_assets,
-        agent_addition_limits,
-        agent_total_limits,
-        commodity,
-        agent,
-        region_id,
-        prices,
-        demand,
-        year,
-        debug_writer,
-    )
-}
-
-/// Get candidate assets which produce a particular commodity from the given processes.
-///
-/// Each candidate represents one investment tranche with a defined capacity.
-/// - For processes with a defined `tranche_size`, the capacity is set to `tranche_size`.
-/// - For processes without a defined `tranche_size`, the capacity is calculated based on the total
-///   demand for the commodity and the asset's maximum annual production per unit capacity
-///   (see `calculate_candidate_asset_capacity_scale`), then multiplied by
-///   `capacity_tranche_fraction` to infer the tranche size.
-pub fn get_candidate_assets<'a>(
-    demand: &'a DemandMap,
-    processes: &'a [Arc<Process>],
-    region_id: &'a RegionID,
-    commodity: &'a Commodity,
-    year: u32,
-    capacity_tranche_fraction: Dimensionless,
-) -> impl Iterator<Item = AssetRef> + 'a {
-    processes.iter().map(move |process| {
-        // Create asset with zero capacity, which will be updated below
-        let mut asset =
-            Asset::new_candidate(process.clone(), region_id.clone(), Capacity(0.0), year).unwrap();
-
-        // Set capacity of the candidate for investment appraisal
-        let tranche_size = if let Some(tranche_size) = asset.process().tranche_size {
-            // For processes with a defined tranche size, take this
-            tranche_size
-        } else {
-            // Otherwise, infer the tranche size from demand and the capacity_tranche_fraction.
-            let capacity_scale =
-                calculate_candidate_asset_capacity_scale(&asset, commodity, demand);
-            capacity_scale * capacity_tranche_fraction
-        };
-        let asset_capacity = AssetCapacity::single(tranche_size);
-        asset.set_capacity(asset_capacity);
-        asset.into()
-    })
-}
-
-/// Calculates a characteristic capacity scale for a candidate asset.
-///
-/// The returned value is the capacity that would satisfy the total annual demand assuming the asset
-/// operates at its maximum annual activity for the entire year. It ignores finer-grained activity
-/// constraints and temporal variations in demand.
-///
-/// For processes that do not define a tranche size, this value is later scaled by
-/// `capacity_tranche_fraction` to set the capacity of one candidate investment tranche.
-///
-/// If the asset has zero maximum annual supply, zero capacity is returned. This indicates that the
-/// asset is non-feasible, and will be excluded from consideration by `select_best_assets`.
-fn calculate_candidate_asset_capacity_scale(
-    asset: &Asset,
-    commodity: &Commodity,
-    demand: &DemandMap,
-) -> Capacity {
-    let coeff = asset.get_flow(&commodity.id).unwrap().coeff;
-    let max_annual_supply_per_capacity = *asset
-        .get_activity_per_capacity_limits_for_selection(&TimeSliceSelection::Annual)
-        .end()
-        * coeff;
-    if max_annual_supply_per_capacity < FlowPerCapacity::EPSILON {
-        return Capacity(0.0);
-    }
-    let annual_demand = demand.values().copied().sum::<Flow>();
-    annual_demand / max_annual_supply_per_capacity
-}
-
-/// Print debug message if there are multiple equally good outputs
-fn log_on_equal_appraisal_outputs(
-    outputs: &[AppraisalOutput],
-    agent_id: &AgentID,
-    commodity_id: &CommodityID,
-    region_id: &RegionID,
-) {
-    if outputs.is_empty() {
-        return;
-    }
-
-    let num_identical = count_equal_and_best_appraisal_outputs(outputs);
-
-    if num_identical > 0 {
-        let asset_details = outputs[..=num_identical]
-            .iter()
-            .map(|output| {
-                let asset = &output.asset;
-                format!(
-                    "Process ID: '{}' (State: {}{}, Commission year: {})",
-                    asset.process_id(),
-                    asset.state(),
-                    asset.id().map_or_default(|id| format!(", Asset ID: {id}")),
-                    asset.commission_year()
-                )
-            })
-            .join(", ");
-        debug!(
-            "Found equally good appraisals for Agent ID: {agent_id}, Commodity: '{commodity_id}', \
-            Region: {region_id}. Options: [{asset_details}]. Selecting first option.",
-        );
-    }
-}
-
-/// Get the best assets for meeting demand for the given commodity
-///
-/// `committed_assets` have fixed capacity and are always selected, unchanged. They are dispatched
-/// before any of `opt_assets` are appraised.
-#[allow(clippy::too_many_arguments, clippy::too_many_lines)]
-pub fn select_best_assets(
-    model: &Model,
-    committed_assets: &[AssetRef],
-    mut opt_assets: Vec<AssetRef>,
-    agent_addition_limits: HashMap<ProcessID, Capacity>,
-    agent_total_limits: HashMap<ProcessID, Capacity>,
-    commodity: &Commodity,
-    agent: &Agent,
-    region_id: &RegionID,
-    prices: &Prices,
-    demand: &DemandMap,
-    year: u32,
-    mut debug_writer: Option<&mut DebugDataWriter>,
-) -> Result<Selection> {
     let objective_type = agent.objectives[&year];
 
     // Remaining addition limits for candidate processes
     // Initialised as the full agent addition limits, and reduced as candidate assets are selected
-    let mut remaining_agent_addition_limits = agent_addition_limits;
+    let mut remaining_agent_addition_limits = options.addition_limits.clone();
 
     // Remaining total capacity for all assets
     // Initialised as full agent total limits, and reduced as each asset is selection
-    let mut remaining_agent_total_limits = agent_total_limits;
+    let mut remaining_agent_total_limits = options.total_limits.clone();
 
     // Store commissioned tranches available for retention and replace assets with single tranches
     let mut available_retention_tranches =
@@ -250,7 +115,7 @@ pub fn select_best_assets(
 
     // Iteratively select the best asset until demand is met
     let mut round = 0;
-    let mut selected_assets: Vec<AssetRef> = committed_assets.to_vec();
+    let mut selected_assets: Vec<AssetRef> = committed_assets.clone();
     let mut unmet_demand = demand.clone();
     let mut previous_solution = ActivityMap::new();
 
@@ -261,7 +126,10 @@ pub fn select_best_assets(
             solve_for_assets(model, &selected_assets, commodity, &coefficients, demand)?;
     }
 
-    let has_options = !opt_assets.is_empty();
+    // Remember whether or not there were asset options to begin with (this will affect error
+    // messages, where relevant)
+    let had_options = !opt_assets.is_empty();
+
     while is_any_remaining_demand(
         &unmet_demand,
         model.parameters.remaining_demand_absolute_tolerance,
@@ -276,7 +144,7 @@ pub fn select_best_assets(
         remove_assets_exceeding_agent_limits(&mut opt_assets, &remaining_agent_total_limits, false);
         if opt_assets.is_empty() {
             return Err(no_options_error(
-                has_options,
+                had_options,
                 agent,
                 commodity,
                 region_id,
@@ -377,6 +245,103 @@ pub fn select_best_assets(
     ))
 }
 
+/// Get candidate assets which produce a particular commodity from the given processes.
+///
+/// Each candidate represents one investment tranche with a defined capacity.
+/// - For processes with a defined `tranche_size`, the capacity is set to `tranche_size`.
+/// - For processes without a defined `tranche_size`, the capacity is calculated based on the total
+///   demand for the commodity and the asset's maximum annual production per unit capacity
+///   (see `calculate_candidate_asset_capacity_scale`), then multiplied by
+///   `capacity_tranche_fraction` to infer the tranche size.
+pub fn get_candidate_assets<'a>(
+    demand: &'a DemandMap,
+    processes: &'a [Arc<Process>],
+    region_id: &'a RegionID,
+    commodity: &'a Commodity,
+    year: u32,
+    capacity_tranche_fraction: Dimensionless,
+) -> impl Iterator<Item = AssetRef> + 'a {
+    processes.iter().map(move |process| {
+        // Create asset with zero capacity, which will be updated below
+        let mut asset =
+            Asset::new_candidate(process.clone(), region_id.clone(), Capacity(0.0), year).unwrap();
+
+        // Set capacity of the candidate for investment appraisal
+        let tranche_size = asset.process().tranche_size.unwrap_or_else(|| {
+            // If the process doesn't have a defined tranche size, infer the tranche size from
+            // demand and the capacity_tranche_fraction.
+            let capacity_scale =
+                calculate_candidate_asset_capacity_scale(&asset, commodity, demand);
+            capacity_scale * capacity_tranche_fraction
+        });
+        let asset_capacity = AssetCapacity::single(tranche_size);
+        asset.set_capacity(asset_capacity);
+        asset.into()
+    })
+}
+
+/// Calculates a characteristic capacity scale for a candidate asset.
+///
+/// The returned value is the capacity that would satisfy the total annual demand assuming the asset
+/// operates at its maximum annual activity for the entire year. It ignores finer-grained activity
+/// constraints and temporal variations in demand.
+///
+/// For processes that do not define a tranche size, this value is later scaled by
+/// `capacity_tranche_fraction` to set the capacity of one candidate investment tranche.
+///
+/// If the asset has zero maximum annual supply, zero capacity is returned. This indicates that the
+/// asset is non-feasible, and will be excluded from consideration by `select_best_assets`.
+fn calculate_candidate_asset_capacity_scale(
+    asset: &Asset,
+    commodity: &Commodity,
+    demand: &DemandMap,
+) -> Capacity {
+    let coeff = asset.get_flow(&commodity.id).unwrap().coeff;
+    let max_annual_supply_per_capacity = *asset
+        .get_activity_per_capacity_limits_for_selection(&TimeSliceSelection::Annual)
+        .end()
+        * coeff;
+    if max_annual_supply_per_capacity < FlowPerCapacity::EPSILON {
+        return Capacity(0.0);
+    }
+    let annual_demand = demand.values().copied().sum::<Flow>();
+    annual_demand / max_annual_supply_per_capacity
+}
+
+/// Print debug message if there are multiple equally good outputs
+fn log_on_equal_appraisal_outputs(
+    outputs: &[AppraisalOutput],
+    agent_id: &AgentID,
+    commodity_id: &CommodityID,
+    region_id: &RegionID,
+) {
+    if outputs.is_empty() {
+        return;
+    }
+
+    let num_identical = count_equal_and_best_appraisal_outputs(outputs);
+
+    if num_identical > 0 {
+        let asset_details = outputs[..=num_identical]
+            .iter()
+            .map(|output| {
+                let asset = &output.asset;
+                format!(
+                    "Process ID: '{}' (State: {}{}, Commission year: {})",
+                    asset.process_id(),
+                    asset.state(),
+                    asset.id().map_or_default(|id| format!(", Asset ID: {id}")),
+                    asset.commission_year()
+                )
+            })
+            .join(", ");
+        debug!(
+            "Found equally good appraisals for Agent ID: {agent_id}, Commodity: '{commodity_id}', \
+            Region: {region_id}. Options: [{asset_details}]. Selecting first option.",
+        );
+    }
+}
+
 /// Convert the selected assets to the final selection
 ///
 /// Candidate assets are converted to Ready, and at this point we also assign the agent ID to the
@@ -405,13 +370,13 @@ fn finalise_selection(
 
 /// Create the error for when demand remains but there are no asset options left to appraise
 fn no_options_error(
-    has_options: bool,
+    had_options: bool,
     agent: &Agent,
     commodity: &Commodity,
     region_id: &RegionID,
     year: u32,
 ) -> anyhow::Error {
-    if has_options {
+    if had_options {
         anyhow!(
             "Failed to meet demand for commodity '{}' in region '{region_id}' with provided \
             investment options. This may be due to overly restrictive process investment \
