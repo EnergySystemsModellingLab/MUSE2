@@ -1,0 +1,27 @@
+src/simulation/agent/population.rs
+  s_5d9228be3073ce::t_767202fa9941d7 219-220,247-249,271-272,318-320,353-354,367-368
+docs/model/agents.md
+  s_5d9228be3073ce::t_767202fa9941d7 500,513-515,561-563,566-567
+  s_5d9228be3073ce::t_6a744cdd7b61b7 498-499,522
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "152b9b2856473f72dc05940c33f15fc2d9d57a43",
+  "prompts": {},
+  "humans": {
+    "h_e76403a1cd4bf1": {
+      "author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    }
+  },
+  "sessions": {
+    "s_5d9228be3073ce": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "a9cafda8-e187-4ce5-a79a-dbabaffc757e",
+        "model": "unknown"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    }
+  }
+}
