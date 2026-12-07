@@ -1,0 +1,44 @@
+src/simulation/agent/competitive/metrics.rs
+  s_5d9228be3073ce::t_c53e98df87d888 5
+  s_5d9228be3073ce::t_9a6913eeab7947 11-12
+  s_5d9228be3073ce::t_6b457e0bab8f55 348
+src/simulation/agent/population/constraints.rs
+  s_5d9228be3073ce::t_ac53c59223b28f 5
+src/simulation/agent/population/metrics.rs
+  s_5d9228be3073ce::t_c0b9bc6445070c 4,45,63
+src/simulation/agent/portfolio/constraints.rs
+  s_5d9228be3073ce::t_9b9b72ff8a7729 5
+src/optimisation.rs
+  s_5d9228be3073ce::t_12b78831a5cd6f 6-11
+src/simulation/agent/competitive/optimisation.rs
+  s_5d9228be3073ce::t_3596122e4779a7 11
+src/simulation/agent/portfolio/optimisation.rs
+  s_5d9228be3073ce::t_4b3869ec880010 5
+  s_5d9228be3073ce::t_954ebb2c3dfd75 22
+src/simulation/agent.rs
+  s_5d9228be3073ce::t_842451108266df 22-24
+src/simulation/agent/competitive/constraints.rs
+  s_5d9228be3073ce::t_3cbc1fcdbde317 5
+src/simulation/agent/population/optimisation.rs
+  s_5d9228be3073ce::t_81f3d430a26c7a 12,15
+src/simulation/agent/costs.rs
+  s_5d9228be3073ce::t_b8152c4875c61f 1-33
+src/simulation/agent/comparison.rs
+  s_5d9228be3073ce::t_2d98f05fc98662 1-37
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "6d05367a71b0365db82c03d60aac698513f36fcc",
+  "prompts": {},
+  "sessions": {
+    "s_5d9228be3073ce": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "a9cafda8-e187-4ce5-a79a-dbabaffc757e",
+        "model": "unknown"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    }
+  }
+}
