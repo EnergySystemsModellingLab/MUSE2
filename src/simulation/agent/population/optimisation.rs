@@ -54,7 +54,8 @@ fn add_activity_vars(
 /// Capacity is left unbounded here so that profile feasibility and cost can be appraised separately
 /// from selection limits. Those limits are applied after options have been merit-ordered.
 ///
-/// Returns `Ok(None)` when the constraints are infeasible for this asset. Other solver and
+/// Returns `Ok(None)` when the constraints are infeasible for this asset or when no capacity is
+/// required (including negligible negative values arising from solver noise). Other solver and
 /// configuration errors are returned to the caller.
 pub fn perform_optimisation(
     model: &Model,
@@ -118,6 +119,9 @@ pub fn perform_optimisation(
         .map(|(time_slice, &value)| (time_slice.clone(), Activity::new(value)))
         .collect();
     let capacity = Capacity::new(values[activity_vars.len()]);
+    if capacity <= Capacity(0.0) {
+        return Ok(None);
+    }
 
     Ok(Some(ResultsMap {
         capacity,
@@ -129,7 +133,7 @@ pub fn perform_optimisation(
 /// Convert a full-demand activity profile into activity per unit of fitted capacity.
 ///
 /// The fitted capacity is positive whenever demand is positive; zero-capacity results are removed
-/// by the appraisal caller before this conversion.
+/// by [`perform_optimisation`] before this conversion.
 pub fn activity_per_capacity(
     activity: &IndexMap<TimeSliceID, Activity>,
     capacity: Capacity,

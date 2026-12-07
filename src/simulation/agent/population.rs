@@ -129,7 +129,7 @@ pub fn get_candidate_assets<'a>(
 ///
 /// The committed assets and the assets needed to meet demand, along with their selected activities.
 /// Returns an error if the available profiles and limits cannot meet demand.
-#[allow(clippy::too_many_arguments, clippy::too_many_lines)]
+#[allow(clippy::too_many_arguments)]
 pub fn select_best_assets(
     model: &Model,
     committed_assets: &[AssetRef],
@@ -144,27 +144,17 @@ pub fn select_best_assets(
     year: u32,
     debug_writer: Option<&mut DebugDataWriter>,
 ) -> Result<Selection> {
-    let has_options = !opt_assets.is_empty();
+    let tolerance = model.parameters.remaining_demand_absolute_tolerance;
     let mut remaining_demand = demand.clone();
     let mut selected = committed_assets
         .iter()
         .map(|asset| (asset.clone(), asset.clone()))
         .collect::<Vec<_>>();
-    let mut activities = ActivityMap::new();
-    for asset in committed_assets {
-        // Committed assets remain selected even when they are not dispatched. Give each one
-        // explicit zero activities so the returned selection contains a complete activity map.
-        for time_slice in model.time_slice_info.iter_ids() {
-            activities.insert((asset.clone(), time_slice.clone()), Activity(0.0));
-        }
-    }
+    let mut activities = zero_activities(model, committed_assets);
 
     // With no material demand, committed assets are still returned unchanged; there is no profile
     // to appraise and no existing asset or candidate needs to be retained or built.
-    if !is_any_remaining_demand(
-        &remaining_demand,
-        model.parameters.remaining_demand_absolute_tolerance,
-    ) {
+    if !is_any_remaining_demand(&remaining_demand, tolerance) {
         return Ok(Selection::from_optimisation(selected, &activities));
     }
 
@@ -183,82 +173,49 @@ pub fn select_best_assets(
     if let Some(writer) = debug_writer {
         // Write the complete appraisal sets once rather than repeating them after each selection.
         let run_description = format!("{} {} {}", commodity.id, region_id, agent.id);
-        write_debug_info(
-            writer,
-            year,
-            &run_description,
-            &committed_appraisals,
-            demand,
-            commodity.time_slice_level,
-        )?;
-        write_debug_info(
-            writer,
-            year,
-            &run_description,
-            &option_appraisals,
-            demand,
-            commodity.time_slice_level,
-        )?;
-    }
-
-    sort_appraisal_outputs(&mut committed_appraisals);
-    sort_appraisal_outputs(&mut option_appraisals);
-    log_on_equal_appraisal_outputs(&committed_appraisals, &agent.id, &commodity.id, region_id);
-    log_on_equal_appraisal_outputs(&option_appraisals, &agent.id, &commodity.id, region_id);
-
-    // Committed assets are a separate first stage. Their installed capacity is fixed, but their
-    // activity is scaled to the portion of the full demand profile they can cover.
-    for appraisal in committed_appraisals {
-        if !is_any_remaining_demand(
-            &remaining_demand,
-            model.parameters.remaining_demand_absolute_tolerance,
-        ) {
-            break;
+        for appraisals in [&committed_appraisals, &option_appraisals] {
+            write_debug_info(
+                writer,
+                year,
+                &run_description,
+                appraisals,
+                demand,
+                commodity.time_slice_level,
+            )?;
         }
-        let selected_capacity = (appraisal.capacity
-            * remaining_demand_fraction(demand, &remaining_demand))
-        .min(appraisal.asset.active_capacity());
-        apply_appraisal(
-            &appraisal,
-            selected_capacity,
-            demand,
-            &mut remaining_demand,
-            &mut activities,
-        );
-        debug!(
-            "Selected committed asset '{}' (capacity used: {selected_capacity})",
-            appraisal.asset.process_id()
-        );
     }
+
+    for appraisals in [&mut committed_appraisals, &mut option_appraisals] {
+        sort_appraisal_outputs(appraisals);
+        log_on_equal_appraisal_outputs(appraisals, &agent.id, &commodity.id, region_id);
+    }
+
+    select_committed_assets(
+        &committed_appraisals,
+        demand,
+        tolerance,
+        &mut remaining_demand,
+        &mut activities,
+    );
 
     // Candidates and existing assets now compete by the same cost metric. Limits are applied to
     // selected capacity, not to the full-demand capacity used for appraisal.
-    let mut remaining_addition_limits = agent_addition_limits;
-    let mut remaining_total_limits = agent_total_limits;
+    let mut addition_limits = agent_addition_limits;
+    let mut total_limits = agent_total_limits;
     for appraisal in option_appraisals {
-        if !is_any_remaining_demand(
-            &remaining_demand,
-            model.parameters.remaining_demand_absolute_tolerance,
-        ) {
+        if !is_any_remaining_demand(&remaining_demand, tolerance) {
             break;
         }
 
         // Scale the capacity needed for the full profile to the remaining demand
         let requested_capacity =
             appraisal.capacity * remaining_demand_fraction(demand, &remaining_demand);
-        let mut capacity_limit = requested_capacity;
-        if !appraisal.asset.is_candidate() {
-            // Existing assets may be retained or mothballed, but never expanded.
-            capacity_limit = capacity_limit.min(appraisal.asset.total_capacity());
-        }
-        if let Some(limit) = remaining_total_limits.get(appraisal.asset.process_id()) {
-            capacity_limit = capacity_limit.min(*limit);
-        }
-        if appraisal.asset.is_candidate()
-            && let Some(limit) = remaining_addition_limits.get(appraisal.asset.process_id())
-        {
-            capacity_limit = capacity_limit.min(*limit);
-        }
+        let capacity_limit = selectable_capacity(
+            &appraisal.asset,
+            requested_capacity,
+            &total_limits,
+            &addition_limits,
+        );
 
         // A tranche-sized asset must not be rounded up past the demand or any remaining limit.
         let selected_capacity =
@@ -282,13 +239,13 @@ pub fn select_best_assets(
         subtract_capacity_limit(
             appraisal.asset.process_id(),
             selected_capacity,
-            &mut remaining_total_limits,
+            &mut total_limits,
         );
         if appraisal.asset.is_candidate() {
             subtract_capacity_limit(
                 appraisal.asset.process_id(),
                 selected_capacity,
-                &mut remaining_addition_limits,
+                &mut addition_limits,
             );
         }
         debug!(
@@ -298,12 +255,9 @@ pub fn select_best_assets(
         );
     }
 
-    if is_any_remaining_demand(
-        &remaining_demand,
-        model.parameters.remaining_demand_absolute_tolerance,
-    ) {
+    if is_any_remaining_demand(&remaining_demand, tolerance) {
         return Err(no_options_error(
-            has_options,
+            !opt_assets.is_empty(),
             agent,
             commodity,
             region_id,
@@ -314,9 +268,82 @@ pub fn select_best_assets(
     Ok(Selection::from_optimisation(selected, &activities))
 }
 
+/// Select merit-ordered committed assets.
+///
+/// Their installed capacity is fixed, but their activity is scaled to the portion of the full
+/// demand profile they can cover.
+fn select_committed_assets(
+    appraisals: &[AppraisalOutput],
+    demand: &DemandMap,
+    tolerance: Flow,
+    remaining_demand: &mut DemandMap,
+    activities: &mut ActivityMap,
+) {
+    for appraisal in appraisals {
+        if !is_any_remaining_demand(remaining_demand, tolerance) {
+            break;
+        }
+        let selected_capacity = (appraisal.capacity
+            * remaining_demand_fraction(demand, remaining_demand))
+        .min(appraisal.asset.active_capacity());
+        apply_appraisal(
+            appraisal,
+            selected_capacity,
+            demand,
+            remaining_demand,
+            activities,
+        );
+        debug!(
+            "Selected committed asset '{}' (capacity used: {selected_capacity})",
+            appraisal.asset.process_id()
+        );
+    }
+}
+
+/// Create an activity map giving every committed asset zero activity in every time slice.
+///
+/// Committed assets remain selected even when they are not dispatched, so the returned selection
+/// must contain a complete activity map.
+fn zero_activities(model: &Model, committed_assets: &[AssetRef]) -> ActivityMap {
+    committed_assets
+        .iter()
+        .flat_map(|asset| {
+            model
+                .time_slice_info
+                .iter_ids()
+                .map(|time_slice| ((asset.clone(), time_slice.clone()), Activity(0.0)))
+        })
+        .collect()
+}
+
+/// The largest capacity of `asset` that can be selected without exceeding `requested`, the asset's
+/// own capacity (for existing assets) or any remaining limit.
+fn selectable_capacity(
+    asset: &AssetRef,
+    requested: Capacity,
+    total_limits: &HashMap<ProcessID, Capacity>,
+    addition_limits: &HashMap<ProcessID, Capacity>,
+) -> Capacity {
+    let mut limit = requested;
+    if !asset.is_candidate() {
+        // Existing assets may be retained or mothballed, but never expanded.
+        limit = limit.min(asset.total_capacity());
+    }
+    if let Some(total_limit) = total_limits.get(asset.process_id()) {
+        limit = limit.min(*total_limit);
+    }
+    if asset.is_candidate()
+        && let Some(addition_limit) = addition_limits.get(asset.process_id())
+    {
+        limit = limit.min(*addition_limit);
+    }
+    limit
+}
+
 /// Appraise each asset once against the full demand profile.
 ///
-/// Assets that cannot reproduce the profile, or that require no capacity, are omitted.
+/// Assets that cannot reproduce the profile, or that require no capacity, are omitted (see
+/// [`perform_optimisation`]).
 fn appraise_assets(
     model: &Model,
     assets: &[AssetRef],
@@ -335,9 +362,6 @@ fn appraise_assets(
             else {
                 return Ok(None);
             };
-            if results.capacity <= Capacity(0.0) {
-                return Ok(None);
-            }
             Ok(Some(AppraisalOutput::new(
                 asset.clone(),
                 results.capacity,
@@ -405,9 +429,14 @@ fn remaining_demand_fraction(original: &DemandMap, remaining: &DemandMap) -> Dim
 /// Represent a selected capacity using the asset's capacity type, rounding discrete capacity down.
 ///
 /// The returned capacity never exceeds the amount available from demand or investment limits.
+///
+/// # Panics
+///
+/// If `capacity` is negative; callers must derive it from non-negative demand and limits.
 fn round_capacity_down(capacity_type: AssetCapacity, capacity: Capacity) -> AssetCapacity {
+    assert!(capacity >= Capacity(0.0), "Capacity must not be negative");
     match capacity_type {
-        AssetCapacity::Continuous(_) => AssetCapacity::continuous(capacity.max(Capacity(0.0))),
+        AssetCapacity::Continuous(_) => AssetCapacity::continuous(capacity),
         AssetCapacity::Discrete { tranche_size, .. } if tranche_size > Capacity(0.0) => {
             #[allow(clippy::cast_sign_loss, clippy::cast_possible_truncation)]
             let num_tranches = (capacity / tranche_size).value().floor() as u32;
@@ -541,6 +570,12 @@ mod tests {
         #[case] expected: AssetCapacity,
     ) {
         assert_eq!(round_capacity_down(capacity_type, capacity), expected);
+    }
+
+    #[test]
+    #[should_panic(expected = "Capacity must not be negative")]
+    fn negative_capacity_cannot_be_rounded() {
+        round_capacity_down(AssetCapacity::continuous(Capacity(1.0)), Capacity(-1.0));
     }
 
     #[test]
