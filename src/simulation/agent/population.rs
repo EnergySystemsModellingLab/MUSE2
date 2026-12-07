@@ -216,10 +216,8 @@ pub fn select_best_assets(
         ) {
             break;
         }
-        let selected_capacity = capacity_for_remaining_demand(
-            appraisal.capacity,
-            remaining_demand_fraction(demand, &remaining_demand),
-        )
+        let selected_capacity = (appraisal.capacity
+            * remaining_demand_fraction(demand, &remaining_demand))
         .min(appraisal.asset.active_capacity());
         apply_appraisal(
             &appraisal,
@@ -246,10 +244,9 @@ pub fn select_best_assets(
             break;
         }
 
-        let requested_capacity = capacity_for_remaining_demand(
-            appraisal.capacity,
-            remaining_demand_fraction(demand, &remaining_demand),
-        );
+        // Scale the capacity needed for the full profile to the remaining demand
+        let requested_capacity =
+            appraisal.capacity * remaining_demand_fraction(demand, &remaining_demand);
         let mut capacity_limit = requested_capacity;
         if !appraisal.asset.is_candidate() {
             // Existing assets may be retained or mothballed, but never expanded.
@@ -271,8 +268,8 @@ pub fn select_best_assets(
             continue;
         }
 
-        let selected_asset = selected_asset(&appraisal.asset, selected_capacity, agent);
-        selected.push((appraisal.asset.clone(), selected_asset));
+        let new_asset = select_asset(&appraisal.asset, selected_capacity, agent);
+        selected.push((appraisal.asset.clone(), new_asset));
         // The fitted profile is linear in capacity, so use the selected capacity to update both
         // activities and every selection of the remaining demand map.
         apply_appraisal(
@@ -306,9 +303,6 @@ pub fn select_best_assets(
         &remaining_demand,
         model.parameters.remaining_demand_absolute_tolerance,
     ) {
-        if !has_options {
-            return Err(no_options_error(false, agent, commodity, region_id, year));
-        }
         return Err(no_options_error(
             has_options,
             agent,
@@ -321,6 +315,9 @@ pub fn select_best_assets(
     Ok(Selection::from_optimisation(selected, &activities))
 }
 
+/// Appraise each asset once against the full demand profile.
+///
+/// Assets that cannot reproduce the profile, or that require no capacity, are omitted.
 fn appraise_assets(
     model: &Model,
     assets: &[AssetRef],
@@ -353,7 +350,8 @@ fn appraise_assets(
     Ok(results.into_iter().flatten().collect())
 }
 
-fn selected_asset(asset: &AssetRef, capacity: Capacity, agent: &Agent) -> AssetRef {
+/// Create the asset to be selected for `capacity`, ready to be retained or commissioned.
+fn select_asset(asset: &AssetRef, capacity: Capacity, agent: &Agent) -> AssetRef {
     // Retained commissioned assets are unmothballed before reducing their capacity. Candidates are
     // marked ready for investment before their selected tranche count is assigned.
     let mut selected_asset = asset.clone().with_no_mothballed_capacity();
@@ -366,6 +364,8 @@ fn selected_asset(asset: &AssetRef, capacity: Capacity, agent: &Agent) -> AssetR
     selected_asset
 }
 
+/// Add the activity for `capacity` of an appraised asset and subtract its supply from the
+/// remaining demand.
 fn apply_appraisal(
     appraisal: &AppraisalOutput,
     capacity: Capacity,
@@ -388,14 +388,6 @@ fn apply_appraisal(
         let flow = (remaining_demand[selection] - *original_flow * fraction).max(Flow(0.0));
         remaining_demand.insert(selection.clone(), flow);
     }
-}
-
-/// Scale the capacity required for the full profile to the current residual demand.
-fn capacity_for_remaining_demand(
-    full_demand_capacity: Capacity,
-    remaining_fraction: Dimensionless,
-) -> Capacity {
-    full_demand_capacity * remaining_fraction
 }
 
 /// Calculate the residual demand as a fraction of the original profile.

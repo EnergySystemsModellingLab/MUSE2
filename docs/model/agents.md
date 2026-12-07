@@ -495,9 +495,9 @@ households. Each asset represents equipment that a group of these entities uses 
 needs, such as the gas boilers of homes heated with gas.
 
 At each milestone year, the agent selects equipment for a market: one commodity in one region. Its
-target is its share of that market's demand. Demand is a profile across time slices (or groups of
-time slices, according to the commodity's time-slice level), rather than just a single annual total.
-The population agent appraises options against the full profile, then selects them in merit order.
+target is its share of that market's demand, which varies across time-slice selections (according to
+the commodity's time-slice level). The population agent appraises options against this full demand
+profile, then selects them in [merit order][merit-order].
 
 ### Population agent options
 
@@ -510,16 +510,16 @@ The options considered are the agent's [investment options][investment-options]:
 
 ### Appraisal
 
-A candidate asset has continuous capacity unless its process defines a `tranche_size`, in which
-case its capacity is in whole multiples of that size. The appraisal finds the capacity needed for
-the full demand profile; the capacity and investment limits described under
+A candidate asset has [continuous capacity][asset-capacities] unless its process defines a
+`tranche_size`, in which case its capacity is in whole multiples of that size. The appraisal finds
+the capacity needed for the full demand profile; the capacity and investment limits described under
 [Population agent asset selection](#population-agent-asset-selection) are applied when assets are
 selected.
 
 Each option is appraised independently, once, against the full demand profile. An optimisation finds
 the capacity and activity in each time slice that would supply the full profile using that option
 alone. Activity must respect the process's availability limits, and output must match demand in
-every time-slice group at the commodity's time-slice level. An option that cannot reproduce the
+every time-slice selection at the commodity's time-slice level. An option that cannot reproduce the
 profile is excluded.
 
 The optimisation minimises the option's total annual cost:
@@ -558,11 +558,13 @@ commissioned assets rank ahead of older ones. Any remaining ties keep the option
    fitted activity profile by the ratio of selected capacity to its full-demand capacity, and
    subtract the resulting supply from the remaining demand. Any existing capacity not retained
    remains mothballed.
-3. Continue until demand is met within the `remaining_demand_absolute_tolerance` configured in
-   `model.toml`. If the available options cannot meet demand after applying their capacity and
-   investment limits, the simulation ends with an error.
+3. Continue until demand is fully met (to within a small numerical tolerance). If the available
+   options cannot meet demand after applying their capacity and investment limits, the simulation
+   ends with an error.
 
 [investment]: ./investment.md
+[asset-capacities]: ./investment.md#asset-capacities
+[merit-order]: https://en.wikipedia.org/wiki/Merit_order
 [investment-options]: ./investment.md#investment-options
 [investment-constraints]: ./investment.md#investment-constraints
 [annualised-fixed-cost]: ./investment.md#annualised-fixed-cost
