@@ -77,6 +77,9 @@ pub enum AgentType {
     /// Existing and candidate assets compete in rounds, with the best option according to the
     /// agent's objective selected in each round
     Competitive,
+    /// Each option is appraised once against the full demand profile. Feasible options are then
+    /// selected in merit order, scaling their fitted profiles to the remaining demand.
+    Population,
 }
 
 /// The decision rule for a particular objective

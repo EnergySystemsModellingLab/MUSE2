@@ -3,6 +3,12 @@ use anyhow::{Context, Result, anyhow};
 use highs::HighsModelStatus;
 use std::error::Error;
 
+/// A decision variable in an optimisation.
+///
+/// This alias represents a column created in the `highs` solver. Callers rely on the order in
+/// which columns are added to the problem when extracting solution values.
+pub type Variable = highs::Col;
+
 /// Defines the possible errors that can occur when running the solver
 #[derive(Debug, derive_more::Display, derive_more::From)]
 pub enum ModelError {

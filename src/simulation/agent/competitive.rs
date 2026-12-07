@@ -4,7 +4,6 @@
 //! mini dispatch optimisation, and the best option according to the agent's objective is selected.
 mod coefficients;
 mod constraints;
-mod costs;
 mod metrics;
 mod optimisation;
 mod output;

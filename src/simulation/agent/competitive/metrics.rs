@@ -1,48 +1,25 @@
 //! Calculation for investment tools such as Levelised Cost of X (LCOX) and Net Present Value (NPV).
 use super::coefficients::ObjectiveCoefficients;
-use super::costs::annual_fixed_cost;
 use super::optimisation::{ResultsMap, perform_optimisation};
 use crate::agent::ObjectiveType;
-use crate::asset::{Asset, AssetRef};
+use crate::asset::AssetRef;
 use crate::commodity::Commodity;
 use crate::finance::{lcox, snas};
 use crate::model::Model;
 use crate::simulation::ActivityMap;
 use crate::simulation::agent::DemandMap;
+use crate::simulation::agent::comparison::{compare_approx, compare_asset_fallback};
+use crate::simulation::agent::costs::annual_fixed_cost;
 use crate::time_slice::TimeSliceID;
 use crate::units::{Activity, MoneyPerActivity, MoneyPerCapacity};
 use anyhow::Result;
 use erased_serde::Serialize as ErasedSerialize;
-use float_cmp::{ApproxEq, F64Margin};
 use indexmap::IndexMap;
 use serde::Serialize;
 use std::any::Any;
 use std::cmp::Ordering;
 use std::collections::HashMap;
 use std::sync::Arc;
-
-/// Compares two values with approximate equality checking.
-///
-/// Returns `Ordering::Equal` if the values are approximately equal
-/// according to the default floating-point margin, otherwise returns
-/// their relative ordering based on `a.partial_cmp(&b)`.
-///
-/// This is useful when comparing floating-point-based types where exact
-/// equality may not be appropriate due to numerical precision limitations.
-///
-/// # Panics
-///
-/// Panics if `partial_cmp` returns `None` (i.e., if either value is NaN).
-fn compare_approx<T>(a: T, b: T) -> Ordering
-where
-    T: Copy + PartialOrd + ApproxEq<Margin = F64Margin>,
-{
-    if a.approx_eq(b, F64Margin::default()) {
-        Ordering::Equal
-    } else {
-        a.partial_cmp(&b).expect("Cannot compare NaN values")
-    }
-}
 
 /// The output of investment appraisal required to compare potential investment decisions
 pub struct AppraisalOutput {
@@ -322,16 +299,6 @@ pub fn appraise_investment(
     )
 }
 
-/// Compare assets as a fallback if metrics are equal.
-///
-/// Commissioned assets are ordered before uncommissioned and newer before older.
-///
-/// Used as a fallback to sort assets when they have equal appraisal tool outputs.
-fn compare_asset_fallback(asset1: &Asset, asset2: &Asset) -> Ordering {
-    (asset2.is_commissioned(), asset2.commission_year())
-        .cmp(&(asset1.is_commissioned(), asset1.commission_year()))
-}
-
 /// Sort appraisal outputs by their investment priority and exclude non-feasible options.
 ///
 /// Investment priority is primarily decided by appraisal metric. When appraisal metrics are equal,
@@ -378,7 +345,7 @@ pub fn count_equal_and_best_appraisal_outputs(outputs: &[AppraisalOutput]) -> us
 mod tests {
     use super::*;
     use crate::agent::AgentID;
-    use crate::asset::AssetCapacity;
+    use crate::asset::{Asset, AssetCapacity};
     use crate::fixture::{agent_id, asset, process, region_id};
     use crate::process::Process;
     use crate::region::RegionID;
