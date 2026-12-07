@@ -1,0 +1,41 @@
+tests/data/two_outputs/commodity_prices.csv
+  s_5afddde47aa42c::t_a4f7e6e6307f1d 2-33,50-97,114-177,182-225,230-241,246-345,350-393,398-465
+tests/data/circularity_npv/assets.csv
+  s_5afddde47aa42c::t_03eca21fbc6645 5-6,17,20,22-29
+tests/data/circularity/assets.csv
+  s_5afddde47aa42c::t_03eca21fbc6645 17,20,22-29
+tests/data/circularity_npv/asset_capacities.csv
+  s_5afddde47aa42c::t_03eca21fbc6645 3,6,8,10,17-20,22-24,29-36,38-39,41-52
+tests/data/two_outputs/commodity_flows.csv
+  s_5afddde47aa42c::t_a4f7e6e6307f1d 2-4,8-16,20-28,32-40,44-52,56-64,68-76,80-88,92-99,102-107,110-115,118-123,126-132,136-144,148-156,160-168,172-183,187-229,231-561,610-693,696-801,808-813,817-825,829-837,841-1188,1190,1192-1194,1198-1200,1202-1265,1272-1277,1281-1289,1293-1301,1305-1729
+tests/data/circularity/commodity_flows.csv
+  s_5afddde47aa42c::t_03eca21fbc6645 2-4,8-16,20-28,32-40,44-52,56-64,68-76,80-88,92-99,102-107,110-115,118-123,126-132,136-144,148-156,160-168,172-183,187-229,231-627,629-630,632-633,635-636,638-639,641-642,644-645,647-648,650-651,653-654,656-657,659-660,662-663,665-666,668-669,671-672,674-757,760-1382,1384,1386,1388,1390,1394-1402,1406-1921
+tests/data/circularity_npv/commodity_flows.csv
+  s_5afddde47aa42c::t_03eca21fbc6645 2-4,8-16,20-28,32-40,44-52,56-64,68-76,80-88,92-99,102-107,110-115,118-123,126-132,136-144,148-156,160-168,172-183,187-229,231-627,629-630,632-633,635-636,638-639,641-642,644-645,647-648,650-651,653-654,656-657,659-660,662-663,665-666,668-669,671-672,674-757,760-1382,1384,1386,1388,1390,1394-1402,1406-1921
+tests/data/circularity/commodity_prices.csv
+  s_5afddde47aa42c::t_03eca21fbc6645 2-33,50-97,114-193,202-205,210-257,266-269,274-369,374-513
+tests/data/two_outputs/assets.csv
+  s_5afddde47aa42c::t_a4f7e6e6307f1d 5-6,19-27
+tests/data/circularity/asset_capacities.csv
+  s_5afddde47aa42c::t_03eca21fbc6645 3,6,8,10,17-20,22-24,29-36,38-39,41-52
+tests/data/two_outputs/asset_capacities.csv
+  s_5afddde47aa42c::t_a4f7e6e6307f1d 3,6,8,15,17-18,20,25-29,31-32,34,36-46
+tests/data/circularity_npv/commodity_prices.csv
+  s_5afddde47aa42c::t_03eca21fbc6645 2-33,50-97,114-193,202-205,210-257,266-269,274-369,374-513
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "eb102508b08e78dd4f268e0199d8a418c062ff09",
+  "prompts": {},
+  "sessions": {
+    "s_5afddde47aa42c": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "7fe77d3e-6a2e-4d4b-b794-4a1621c12740",
+        "model": "unknown"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    }
+  }
+}
