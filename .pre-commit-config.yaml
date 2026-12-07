@@ -37,7 +37,7 @@ repos:
     hooks:
       - id: markdownlint-fix
   - repo: https://github.com/rbubley/mirrors-prettier
-    rev: v3.10.1
+    rev: v3.10.2
     hooks:
       - id: prettier
         types_or: [yaml, json]
@@ -73,6 +73,6 @@ repos:
     hooks:
       - id: validate-cff
   - repo: https://github.com/astral-sh/uv-pre-commit
-    rev: 0.13.10
+    rev: 0.13.13
     hooks:
       - id: uv-lock
