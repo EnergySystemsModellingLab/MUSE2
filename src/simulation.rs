@@ -1,19 +1,20 @@
 //! Functionality for running the MUSE2 simulation across milestone years.
 use crate::asset::{Asset, AssetPool, AssetRef};
+use crate::commodity::CommodityID;
 use crate::model::Model;
 use crate::output::DataWriter;
 use crate::process::ProcessMap;
 use crate::simulation::prices::{Prices, calculate_prices_from_solutions};
+use crate::time_slice::TimeSliceID;
 use crate::timeit::DispatchTimer;
-use crate::units::Capacity;
+use crate::units::{Activity, Capacity, Flow};
 use anyhow::{Context, Result};
 use context_manager;
+use indexmap::IndexMap;
 use log::info;
 use std::path::Path;
 use std::sync::Arc;
 
-pub mod activity;
-use activity::FlowMap;
 pub mod dispatch;
 use dispatch::DispatchRun;
 pub mod agent;
@@ -22,6 +23,30 @@ use orchestration::{AgentRunMode, collect_preset_demands_for_year, run_agents_fo
 pub mod market;
 pub mod prices;
 pub use prices::PriceMap;
+
+/// A map of asset activities in each time slice
+pub type ActivityMap = IndexMap<(AssetRef, TimeSliceID), Activity>;
+
+/// A map of commodity flows for assets in each time slice
+pub type FlowMap = IndexMap<(AssetRef, CommodityID, TimeSliceID), Flow>;
+
+/// Create a map of commodity flows from asset activities.
+///
+/// The flow of each commodity is the asset's activity multiplied by its flow coefficient.
+pub fn create_flow_map<'a, I>(activity: I) -> FlowMap
+where
+    I: IntoIterator<Item = (&'a AssetRef, &'a TimeSliceID, Activity)>,
+{
+    let mut flows = FlowMap::new();
+    for (asset, time_slice, activity) in activity {
+        for flow in asset.iter_flows() {
+            let flow_key = (asset.clone(), flow.commodity.id.clone(), time_slice.clone());
+            flows.insert(flow_key, activity * flow.coeff);
+        }
+    }
+
+    flows
+}
 
 /// Run the simulation.
 ///

@@ -84,5 +84,5 @@ name = "examples"
 harness = false
 
 [[bench]]
-name = "assets"
+name = "competitive"
 harness = false

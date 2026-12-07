@@ -1,6 +1,6 @@
-//! Benchmark for [`select_best_assets`], which is responsible for iteratively choosing the best
-//! assets (from among existing and candidate assets) to meet demand for a given commodity/region
-//! market during agent investment.
+//! Benchmark for the competitive algorithm [`run_agent`], which is responsible for iteratively
+//! choosing the best assets (from among existing and candidate assets) to meet demand for a given
+//! commodity/region market during agent investment.
 use criterion::{BatchSize, BenchmarkId, Criterion, criterion_group, criterion_main};
 use muse2::asset::{AssetIterator, AssetPool, AssetRef};
 use muse2::example::Example;
@@ -8,7 +8,8 @@ use muse2::input::load_model;
 use muse2::model::Model;
 use muse2::output::DataWriter;
 use muse2::process::{Process, ProcessID};
-use muse2::simulation::agent::competitive::{get_candidate_assets, select_best_assets};
+use muse2::simulation::agent::AssetOptions;
+use muse2::simulation::agent::competitive::run_agent;
 use muse2::simulation::candidate_assets_for_next_year;
 use muse2::simulation::dispatch::DispatchRun;
 use muse2::simulation::orchestration::{
@@ -33,7 +34,7 @@ const YEAR: u32 = 2030;
 /// representative, non-trivial case for asset selection.
 const COMMODITY_ID: &str = "TPASKM";
 /// The numbers of competing candidate technologies to benchmark, stepped in fives, to see how
-/// [`select_best_assets`] scales with the size of the search space. Values are zero-padded to
+/// [`run_agent`] scales with the size of the search space. Values are zero-padded to
 /// two digits when used as benchmark IDs so that names sort correctly on the filesystem
 /// (e.g. `05` before `10` rather than `10` before `5`).
 const N_TECHNOLOGIES: &[usize] = &[1, 5, 10, 15, 20];
@@ -118,7 +119,7 @@ fn calculate_seed_prices(
 }
 
 /// Build `n` synthetic candidate processes, based on cycling through `templates`, so that we can
-/// benchmark how [`select_best_assets`] scales with the number of competing technologies.
+/// benchmark how [`run_agent`] scales with the number of competing technologies.
 ///
 /// Each synthetic process is a copy of one of `templates`, but given a unique ID so that it is
 /// treated as a distinct candidate technology.
@@ -134,7 +135,7 @@ fn build_synthetic_processes(templates: &[Arc<Process>], n: usize) -> Vec<Arc<Pr
         .collect()
 }
 
-/// Benchmark [`select_best_assets`] using inputs derived from the `two_outputs` example model,
+/// Benchmark [`run_agent`] using inputs derived from the `two_outputs` example model,
 /// scaling the number of competing candidate technologies over `N_TECHNOLOGIES_RANGE`.
 ///
 /// Two groups are run:
@@ -175,8 +176,8 @@ fn criterion_benchmark(c: &mut Criterion) {
         .cloned()
         .collect();
 
-    // Single-thread pool used to run `select_best_assets` sequentially for comparison.
-    // Because `select_best_assets` uses `par_iter` internally, installing this pool makes it
+    // Single-thread pool used to run `run_agent` sequentially for comparison.
+    // Because `run_agent` uses `par_iter` internally, installing this pool makes it
     // degenerate to serial execution while keeping all other code paths identical.
     let sequential_pool = ThreadPoolBuilder::new()
         .num_threads(1)
@@ -184,7 +185,7 @@ fn criterion_benchmark(c: &mut Criterion) {
         .expect("Failed to build sequential thread pool");
 
     for (group_name, use_parallel) in &[("parallel", true), ("sequential", false)] {
-        let mut group = c.benchmark_group(format!("select_best_assets/{group_name}"));
+        let mut group = c.benchmark_group(format!("run_agent/{group_name}"));
         group
             .noise_threshold(0.05)
             .sample_size(20)
@@ -202,68 +203,54 @@ fn criterion_benchmark(c: &mut Criterion) {
                 .iter_search_space(region_id, &commodity.id, YEAR)
                 .cloned()
                 .collect();
-            let mut opt_assets: Vec<AssetRef> = existing_assets
-                .iter()
-                .filter_agent(&agent.id)
-                .filter_region(region_id)
-                .filter_primary_producers_of(&commodity.id)
-                .cloned()
-                .collect();
-            opt_assets.extend(get_candidate_assets(
-                &demand,
-                &processes,
-                region_id,
-                commodity,
-                YEAR,
-                model.parameters.capacity_tranche_fraction,
-            ));
-            let agent_addition_limits = collect_agent_limits(
-                &agent,
-                region_id,
-                &commodity.id,
-                YEAR,
-                commodity_portion,
-                Process::agent_addition_limit,
-            );
-            let agent_total_limits = collect_agent_limits(
-                &agent,
-                region_id,
-                &commodity.id,
-                YEAR,
-                commodity_portion,
-                Process::agent_total_limit,
-            );
+            let options = AssetOptions {
+                committed: Vec::new(),
+                existing: existing_assets
+                    .iter()
+                    .filter_agent(&agent.id)
+                    .filter_region(region_id)
+                    .filter_primary_producers_of(&commodity.id)
+                    .cloned()
+                    .collect(),
+                processes,
+                addition_limits: collect_agent_limits(
+                    &agent,
+                    region_id,
+                    &commodity.id,
+                    YEAR,
+                    commodity_portion,
+                    Process::agent_addition_limit,
+                ),
+                total_limits: collect_agent_limits(
+                    &agent,
+                    region_id,
+                    &commodity.id,
+                    YEAR,
+                    commodity_portion,
+                    Process::agent_total_limit,
+                ),
+            };
 
             group.bench_with_input(
                 BenchmarkId::from_parameter(format!("{n:02}")),
                 &n,
                 |b, _| {
                     b.iter_batched(
-                        || {
-                            (
-                                opt_assets.clone(),
-                                agent_addition_limits.clone(),
-                                agent_total_limits.clone(),
-                                demand.clone(),
-                            )
-                        },
-                        |(opt_assets, agent_addition_limits, agent_total_limits, demand)| {
-                            let run = || {
-                                select_best_assets(
+                        || demand.clone(),
+                        |demand| {
+                            let mut run = || {
+                                run_agent(
                                     black_box(&model),
-                                    &[],
-                                    opt_assets,
-                                    agent_addition_limits,
-                                    agent_total_limits,
-                                    black_box(commodity),
                                     black_box(&agent),
+                                    black_box(commodity),
                                     black_box(region_id),
-                                    black_box(&prices),
                                     &demand,
+                                    black_box(&options),
+                                    black_box(&prices),
                                     black_box(YEAR),
                                     writer.debug_writer(),
                                 )
-                                .expect("select_best_assets failed")
+                                .expect("run_agent failed")
                             };
                             if *use_parallel {
                                 run()

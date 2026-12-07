@@ -8,8 +8,8 @@ use super::record_asset_selection;
 use crate::asset::{AssetRef, group_dispatch_equivalent_assets};
 use crate::commodity::Commodity;
 use crate::model::Model;
-use crate::optimisation::{ModelError, apply_highs_options_from_toml, solve_optimal};
-use crate::simulation::activity::ActivityMap;
+use crate::optimisation::{ModelError, Variable, apply_highs_options_from_toml, solve_optimal};
+use crate::simulation::ActivityMap;
 use crate::simulation::agent::DemandMap;
 use crate::time_slice::{TimeSliceID, TimeSliceInfo};
 use crate::units::{Activity, Flow};
@@ -18,12 +18,6 @@ use highs::{RowProblem as Problem, Sense};
 use indexmap::IndexMap;
 use std::collections::HashMap;
 use std::sync::Arc;
-
-/// A decision variable in the optimisation
-///
-/// This alias represents a column created in the `highs` solver. Callers rely on the order
-/// in which columns are added to the problem when extracting solution values.
-pub type Variable = highs::Col;
 
 /// Map containing optimisation results and coefficients
 pub struct ResultsMap {

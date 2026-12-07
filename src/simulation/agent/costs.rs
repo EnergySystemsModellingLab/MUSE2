@@ -1,4 +1,4 @@
-//! Costs for the optimisation problem.
+//! Costs shared by the agent asset-selection algorithms.
 use crate::asset::{AssetRef, AssetState};
 use crate::units::{MoneyPerCapacity, Year};
 

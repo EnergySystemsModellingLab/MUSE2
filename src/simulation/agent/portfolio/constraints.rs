@@ -1,8 +1,8 @@
 //! Constraints for the optimisation problem.
-use super::optimisation::Variable;
 use crate::asset::AssetRef;
 use crate::commodity::Commodity;
 use crate::model::Model;
+use crate::optimisation::Variable;
 use crate::process::ProcessID;
 use crate::simulation::agent::DemandMap;
 use crate::time_slice::{Season, TimeSliceID, TimeSliceInfo, TimeSliceSelection};
