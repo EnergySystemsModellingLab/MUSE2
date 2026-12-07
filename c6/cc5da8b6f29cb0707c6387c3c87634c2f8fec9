@@ -1,0 +1,57 @@
+src/simulation/agent/population.rs
+  s_1bf8cc9acbfe6f::t_2283202e7de6e2 19,31,34,37-38,40-46,50-54,56,58-62,64,66,69,73,78,81,83,85,87-88,90-92,143,270,277,288-289,306,308,315,327,359,483,495,497,505
+  s_1bf8cc9acbfe6f::t_8a2bff35c1f1d5 12-13,16,29,84,103,107,108-109,110,111-112,114,119-122,124,128,132,372,496,500,534,555
+  s_1bf8cc9acbfe6f::t_13445218b918df 63,65,67-68,74,76-77
+  s_1bf8cc9acbfe6f::t_8691a9b6f53d80 24,80,86,184,207-208,222,240,251-252
+  s_1bf8cc9acbfe6f::t_4609702382a642 2,9-11
+  s_1bf8cc9acbfe6f::t_275c2e807a2e76 25,28
+  s_1bf8cc9acbfe6f::t_82ba856a462976 79
+  s_1bf8cc9acbfe6f::t_8d3eb656b03789 93-94
+  s_1bf8cc9acbfe6f::t_7bf4f9a9a440b8 134
+  s_1bf8cc9acbfe6f::t_de3925ab62acd4 137-140
+  s_1bf8cc9acbfe6f::t_0c3f8f59cd6732 142
+  s_1bf8cc9acbfe6f::t_28e512136268fa 144
+  s_1bf8cc9acbfe6f::t_d5837e587e3da9 166
+  s_1bf8cc9acbfe6f::t_e3b7c4ebd95fcd 175,182
+  s_1bf8cc9acbfe6f::t_030aefeb4d5f59 256
+  s_1bf8cc9acbfe6f::t_05e5e8b53a13a1 368
+  s_1bf8cc9acbfe6f::t_76233f8c971763 481-482
+  s_1bf8cc9acbfe6f::t_fe83488064bd42 484-486,492-494
+  s_1bf8cc9acbfe6f::t_ecfc7e89b526f1 498-499
+  s_1bf8cc9acbfe6f::t_f28daea9b3ea15 501-504
+  s_1bf8cc9acbfe6f::t_1677b0ca5973d4 506-507
+  s_1bf8cc9acbfe6f::t_58bd281ae25af2 526
+  s_1bf8cc9acbfe6f::t_f7da07fc33aff7 533
+  s_1bf8cc9acbfe6f::t_78f4393446cb8e 535
+  h_e76403a1cd4bf1 1,3-4,18,22-23,26-27,33,35-36,47-49,55,70-72,75,82,89,95-100,102,104-106,113,115-118,123,125-127,129-131,133,135-136,141,148,152-165,167-174,176-178,181,183,185-205,209-221,223-239,241-250,253-255,257-269,271-276,278-287,290-305,307,309-314,316-323,325-326,328-358,360-367,369-371,373-402,405,407-415,417-459,461-477,480,508-517,520-522,524-525,527-529,531-532,536-554,556,559-585,587-591,593-604,606-622
+src/simulation/agent/population/optimisation.rs
+  s_1bf8cc9acbfe6f::t_13445218b918df 18,20
+  s_1bf8cc9acbfe6f::t_ab45a61c4cad75 10-12
+  s_1bf8cc9acbfe6f::t_87d966380809e2 21
+  h_e76403a1cd4bf1 1-5,9,14,17,19,22,24,27,29-31,33-34,37-38,43-46,48-52,57-63,68-69,71,75-82,84,88-94,96-97,99,101,103-105,107-120,122,125,127-131,134-145
+src/simulation/agent/population/metrics.rs
+  h_e76403a1cd4bf1 1-3,5,10,12,14-19,23-24,26-28,32-34,39-40,42,44-50,54,56-58,63,65-67,69-73,76-79,81,83,87-88
+src/simulation/agent/population/output.rs
+  h_e76403a1cd4bf1 1,9,13-15,17,19,31,40,45-49,60-69,72-76,82,89,93,104,121,125-132,137,139,147-151,155-174
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c6cc5da8b6f29cb0707c6387c3c87634c2f8fec9",
+  "prompts": {},
+  "humans": {
+    "h_e76403a1cd4bf1": {
+      "author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    }
+  },
+  "sessions": {
+    "s_1bf8cc9acbfe6f": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "73b4aeac-6bfe-4f55-9866-728f1dd22697",
+        "model": "unknown"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    }
+  }
+}
