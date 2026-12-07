@@ -17,7 +17,6 @@ use itertools::chain;
 use std::sync::Arc;
 
 mod constraints;
-mod costs;
 mod optimisation;
 mod output;
 use optimisation::perform_optimisation;

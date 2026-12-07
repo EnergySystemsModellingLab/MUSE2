@@ -3,7 +3,6 @@
 //! Each option is appraised once against the full demand profile. Feasible options are then
 //! selected in merit order, scaling their fitted profiles to the remaining demand.
 mod constraints;
-mod costs;
 mod metrics;
 mod optimisation;
 mod output;

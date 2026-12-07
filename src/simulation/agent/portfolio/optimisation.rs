@@ -2,7 +2,7 @@
 use crate::asset::AssetRef;
 use crate::commodity::Commodity;
 use crate::model::Model;
-use crate::optimisation::{ModelError, apply_highs_options_from_toml, solve_optimal};
+use crate::optimisation::{ModelError, Variable, apply_highs_options_from_toml, solve_optimal};
 use crate::process::ProcessID;
 use crate::simulation::ActivityMap;
 use crate::simulation::agent::DemandMap;
@@ -19,13 +19,7 @@ use super::constraints::{
     add_activity_constraints, add_demand_constraints, add_total_capacity_constraints,
     add_utilisation_peak_constraints,
 };
-use super::costs::annual_fixed_cost;
-
-/// A decision variable in the optimisation
-///
-/// This alias represents a column created in the `highs` solver. Callers rely on the order
-/// in which columns are added to the problem when extracting solution values.
-pub type Variable = highs::Col;
+use crate::simulation::agent::costs::annual_fixed_cost;
 
 /// Map containing optimisation results and coefficients
 pub struct ResultsMap {

@@ -19,6 +19,9 @@ pub mod competitive;
 pub mod population;
 pub mod portfolio;
 
+mod comparison;
+mod costs;
+
 /// A map of demand across time-slice selections for a specific market
 pub type DemandMap = IndexMap<TimeSliceSelection, Flow>;
 

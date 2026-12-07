@@ -1,9 +1,9 @@
 //! Appraisal results and merit-order sorting for the population agent.
 use super::optimisation::activity_per_capacity;
 use crate::asset::AssetRef;
+use crate::simulation::agent::comparison::{compare_approx, compare_asset_fallback};
 use crate::time_slice::TimeSliceID;
 use crate::units::{Activity, ActivityPerCapacity, Capacity};
-use float_cmp::{ApproxEq, F64Margin};
 use indexmap::IndexMap;
 use std::cmp::Ordering;
 
@@ -36,37 +36,13 @@ impl AppraisalOutput {
     }
 }
 
-/// Compare metrics approximately to avoid platform-specific choices caused by tiny solver
-/// differences (for example, between different CPU architectures).
-///
-/// # Panics
-///
-/// Panics if either metric is NaN.
-fn compare_metric(left: f64, right: f64) -> Ordering {
-    if left.approx_eq(right, F64Margin::default()) {
-        Ordering::Equal
-    } else {
-        left.partial_cmp(&right)
-            .expect("Cannot compare NaN metrics")
-    }
-}
-
-/// Compare assets as a fallback when their metrics are equal.
-///
-/// Commissioned assets are preferred over candidates, and newer assets are preferred over older
-/// commissioned assets. This preserves the population agent's existing equal-metric tie-break.
-fn compare_asset_fallback(asset1: &AssetRef, asset2: &AssetRef) -> Ordering {
-    (asset2.is_commissioned(), asset2.commission_year())
-        .cmp(&(asset1.is_commissioned(), asset1.commission_year()))
-}
-
 /// Sort by investment priority, preserving the existing commissioned/newer tie-break rules.
 ///
 /// Lower optimisation cost is better. If metrics are approximately equal, the asset fallback is
 /// used; remaining ties retain the input order.
 pub fn sort_appraisal_outputs(outputs: &mut [AppraisalOutput]) {
     outputs.sort_by(
-        |left, right| match compare_metric(left.metric, right.metric) {
+        |left, right| match compare_approx(left.metric, right.metric) {
             Ordering::Equal => compare_asset_fallback(&left.asset, &right.asset),
             ordering => ordering,
         },
@@ -84,7 +60,7 @@ pub fn count_equal_and_best_appraisal_outputs(outputs: &[AppraisalOutput]) -> us
     outputs[1..]
         .iter()
         .take_while(|output| {
-            compare_metric(output.metric, best.metric).is_eq()
+            compare_approx(output.metric, best.metric).is_eq()
                 && compare_asset_fallback(&output.asset, &best.asset).is_eq()
         })
         .count()

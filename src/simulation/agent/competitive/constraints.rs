@@ -1,8 +1,8 @@
 //! Constraints for the optimisation problem.
-use super::optimisation::Variable;
 use crate::asset::{AssetRef, group_dispatch_equivalent_assets};
 use crate::commodity::Commodity;
 use crate::model::Model;
+use crate::optimisation::Variable;
 use crate::simulation::agent::DemandMap;
 use crate::time_slice::{Season, TimeSliceID, TimeSliceInfo, TimeSliceSelection};
 use crate::units::{MoneyPerCapacityPerYear, Year};

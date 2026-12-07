@@ -6,23 +6,18 @@
 use super::constraints::{
     add_activity_constraints, add_demand_constraints, add_utilisation_peak_constraints,
 };
-use super::costs::annual_fixed_cost;
 use crate::asset::AssetRef;
 use crate::commodity::Commodity;
 use crate::model::Model;
-use crate::optimisation::{ModelError, apply_highs_options_from_toml, solve_optimal};
+use crate::optimisation::{ModelError, Variable, apply_highs_options_from_toml, solve_optimal};
 use crate::simulation::PriceMap;
 use crate::simulation::agent::DemandMap;
+use crate::simulation::agent::costs::annual_fixed_cost;
 use crate::time_slice::{TimeSliceID, TimeSliceInfo};
 use crate::units::{Activity, ActivityPerCapacity, Capacity};
 use anyhow::{Context, Result};
 use highs::{HighsModelStatus, RowProblem as Problem, Sense};
 use indexmap::IndexMap;
-
-/// A decision variable in the optimisation.
-///
-/// The order in which variables are added matters because solution columns are extracted by index.
-pub type Variable = highs::Col;
 
 /// The solved capacity, activity profile and objective value for one full-demand fit.
 pub struct ResultsMap {

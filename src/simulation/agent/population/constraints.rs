@@ -1,8 +1,8 @@
 //! Constraints for fitting an asset to the demand profile.
-use super::optimisation::Variable;
 use crate::asset::AssetRef;
 use crate::commodity::Commodity;
 use crate::model::Model;
+use crate::optimisation::Variable;
 use crate::simulation::agent::DemandMap;
 use crate::time_slice::{Season, TimeSliceID, TimeSliceInfo, TimeSliceSelection};
 use crate::units::{MoneyPerCapacityPerYear, Year};
