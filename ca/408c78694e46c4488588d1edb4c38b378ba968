@@ -1,0 +1,34 @@
+src/simulation/agent/population/costs.rs
+  s_c09ff4ab80e0d2::t_18fcc59c591408 1-33
+src/simulation/agent/population/optimisation.rs
+  s_c09ff4ab80e0d2::t_d4e3497f4b7936 10
+  s_c09ff4ab80e0d2::t_18fcc59c591408 1-9,11-174
+src/simulation/agent/population.rs
+  s_c09ff4ab80e0d2::t_c5b66b716b5e4e 19,52-53
+  s_c09ff4ab80e0d2::t_18fcc59c591408 1-14,17,22-36,38-45,47-51,54-62,65-92,95-215,217-221,223-702
+  s_c09ff4ab80e0d2::t_25c5835730cc00 93-94
+src/simulation/agent/population/metrics.rs
+  s_c09ff4ab80e0d2::t_18fcc59c591408 1-854
+src/simulation/agent/population/output.rs
+  s_c09ff4ab80e0d2::t_18fcc59c591408 1-202
+src/simulation/agent/population/coefficients.rs
+  s_c09ff4ab80e0d2::t_18fcc59c591408 1-109
+src/simulation/agent/population/constraints.rs
+  s_c09ff4ab80e0d2::t_18fcc59c591408 1-174
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "ca408c78694e46c4488588d1edb4c38b378ba968",
+  "prompts": {},
+  "sessions": {
+    "s_c09ff4ab80e0d2": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "1768a81c-3e65-4bcc-b2c6-354a2778dba8",
+        "model": "unknown"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    }
+  }
+}
