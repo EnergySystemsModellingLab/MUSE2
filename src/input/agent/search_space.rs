@@ -13,7 +13,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::sync::Arc;
 
-const AGENT_SEARCH_SPACES_FILE_NAME: &str = "agent_search_spaces.csv";
+pub(super) const AGENT_SEARCH_SPACES_FILE_NAME: &str = "agent_search_spaces.csv";
 
 type ProducersMap = HashMap<(CommodityID, RegionID, u32), Arc<Vec<Arc<Process>>>>;
 
