@@ -1,0 +1,25 @@
+src/cli.rs
+  s_1b5d48a50c8138::t_d8e826efa03fcf 221-224
+  s_1b5d48a50c8138::t_97821fc48e5bd3 7
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "0b1b025626fa6e6ca6137648b97f4cd6e8901113",
+  "prompts": {},
+  "humans": {
+    "h_e76403a1cd4bf1": {
+      "author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    }
+  },
+  "sessions": {
+    "s_1b5d48a50c8138": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "d44be966-1a42-4d55-ba47-a4f1d3487c68",
+        "model": "unknown"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    }
+  }
+}
