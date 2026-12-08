@@ -1,0 +1,20 @@
+src/example/patches.rs
+  h_e76403a1cd4bf1 53,60-61
+tests/data/simple_tranche_size/asset_capacities.csv
+  h_e76403a1cd4bf1 4-5,8-11,15-17,20-21
+tests/data/simple_tranche_size/commodity_flows.csv
+  h_e76403a1cd4bf1 2-90,94-124,134-145,158-160,167-169,182-184,188-193,202-203,208-209,218-219,222-241,250-281,294-324,334-345,358-369,376-384,391-393,406-408,412-417,426-427,432-433,442-443,446-464,471-473,486-488,492-593,690-769
+tests/data/simple_tranche_size/commodity_prices.csv
+  h_e76403a1cd4bf1 2-129,134-161
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "057c54791ad85a3016d40f03280f5b4b4a36c86b",
+  "prompts": {},
+  "humans": {
+    "h_e76403a1cd4bf1": {
+      "author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    }
+  }
+}
