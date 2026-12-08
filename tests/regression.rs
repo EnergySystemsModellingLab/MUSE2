@@ -28,13 +28,12 @@ mod regression {
 
     // Patched examples
     define_regression_test_with_patches!(simple_tranche_size);
-    define_regression_test_with_patches!(simple_npv);
     define_regression_test_with_patches!(simple_marginal);
     define_regression_test_with_patches!(simple_marginal_average);
     define_regression_test_with_patches!(simple_full);
     define_regression_test_with_patches!(simple_ironing_out);
     define_regression_test_with_patches!(simple_mothball);
-    define_regression_test_with_patches!(circularity_npv);
+    define_regression_test_with_patches!(simple_competitive);
 }
 
 /// Tolerance for comparing floating-point values in CSV lines.
