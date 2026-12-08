@@ -63,32 +63,6 @@ fn get_all_patches() -> PatchMap {
                 None,
             ),
         ),
-        // The simple example with objective type set to NPV for one agent
-        (
-            "simple_npv",
-            PatchInfo::new(
-                "simple",
-                vec![
-                    FilePatch::new("agent_objectives.csv")
-                        .with_deletion("A0_RES,all,lcox,,")
-                        .with_addition("A0_RES,all,npv,,"),
-                ],
-                None,
-            ),
-        ),
-        (
-            // The circularity example with Agent A0_ELC's objective type set to NPV
-            "circularity_npv",
-            PatchInfo::new(
-                "circularity",
-                vec![
-                    FilePatch::new("agent_objectives.csv")
-                        .with_deletion("A0_ELC,all,lcox,,")
-                        .with_addition("A0_ELC,all,npv,,"),
-                ],
-                None,
-            ),
-        ),
         (
             // The simple example with electricity priced using marginal costs
             "simple_marginal",
@@ -146,6 +120,19 @@ fn get_all_patches() -> PatchMap {
         (
             "simple_mothball",
             PatchInfo::new("simple", vec![], Some("mothball_years = 10")),
+        ),
+        // The simple example with a competitive agent
+        (
+            "simple_competitive",
+            PatchInfo::new(
+                "simple",
+                vec![
+                    FilePatch::new("agents.csv")
+                        .with_deletion("A0_ELC,Electricity generators,all,single,,portfolio")
+                        .with_addition("A0_ELC,Electricity generators,all,single,,competitive"),
+                ],
+                None,
+            ),
         ),
     ]
     .into_iter()
