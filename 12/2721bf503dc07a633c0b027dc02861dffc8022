@@ -1,0 +1,41 @@
+schemas/input/processes.yaml
+  s_3b698c4cd8c312::t_98b2dabdea17d7 37-48
+docs/model/investment.md
+  s_3b698c4cd8c312::t_60f8e176bfe646 123-126,131-132,134
+  s_3b698c4cd8c312::t_2dbd69f15d08cf 255
+  h_e76403a1cd4bf1 133
+schemas/input/assets.yaml
+  s_3b698c4cd8c312::t_99d523cb161912 30
+  s_3b698c4cd8c312::t_9f436e39dc3cf5 28-29
+docs/release_notes/upcoming.md
+  s_3b698c4cd8c312::t_a1f8302d978444 14-16,20-22
+  s_3b698c4cd8c312::t_d10f64074cab29 37
+docs/model/agents.md
+  s_3b698c4cd8c312::t_45a056d537030e 429
+  s_3b698c4cd8c312::t_a518a79344016e 407,409-412,420-421,424-425
+  s_3b698c4cd8c312::t_5dabe47fc18f68 487-488,490-492
+  s_3b698c4cd8c312::t_daed71fc0313b4 521-523
+  s_3b698c4cd8c312::t_97d8cd0ddb31b1 565
+  s_3b698c4cd8c312::t_63db10b99347a9 390-394
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "122721bf503dc07a633c0b027dc02861dffc8022",
+  "prompts": {},
+  "humans": {
+    "h_e76403a1cd4bf1": {
+      "author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    }
+  },
+  "sessions": {
+    "s_3b698c4cd8c312": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "e303281c-b65a-4077-ab93-1968e003120f",
+        "model": "unknown"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    }
+  }
+}
