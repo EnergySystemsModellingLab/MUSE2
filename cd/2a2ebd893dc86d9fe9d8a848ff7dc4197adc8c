@@ -1,0 +1,14 @@
+tests/regression.rs
+  h_e76403a1cd4bf1 36
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "cd2a2ebd893dc86d9fe9d8a848ff7dc4197adc8c",
+  "prompts": {},
+  "humans": {
+    "h_e76403a1cd4bf1": {
+      "author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    }
+  }
+}
