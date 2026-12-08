@@ -4,19 +4,22 @@ use crate::commodity::CommodityID;
 use crate::model::Model;
 use crate::output::DataWriter;
 use crate::process::ProcessMap;
-use crate::simulation::prices::{Prices, calculate_prices};
+use crate::simulation::prices::{Prices, calculate_prices, calculate_prices_from_solutions};
 use crate::time_slice::TimeSliceID;
+use crate::timeit::DispatchTimer;
 use crate::units::{Activity, Capacity, Flow};
 use anyhow::{Context, Result};
+use context_manager;
 use indexmap::IndexMap;
 use log::info;
 use std::path::Path;
 use std::sync::Arc;
 
-pub mod agent;
 pub mod dispatch;
+use dispatch::DispatchRun;
+pub mod agent;
 pub mod orchestration;
-use orchestration::{AgentRunMode, run_agents_for_year};
+use orchestration::{AgentRunMode, collect_preset_demands_for_year, run_agents_for_year};
 pub mod market;
 pub mod prices;
 pub use prices::PriceMap;
@@ -79,8 +82,12 @@ pub fn run(model: &Model, output_path: &Path, debug_model: bool) -> Result<()> {
         model.parameters.candidate_asset_capacity,
     );
 
-    // Agents dispatch the committed assets to get flows and prices for the base year. There are no
-    // previous prices in the base year, so cyclic markets are seeded with zero.
+    // Run a full-system dispatch to get seed prices for the base year. These are only used to seed
+    // the agent dispatch below and are not written to file.
+    info!("Running base year dispatch optimisation...");
+    let seed_prices = run_dispatch_for_year(model, &asset_pool, year, &mut writer)?;
+
+    // Agents dispatch the committed assets to get flows and prices for the base year
     info!("Running agent dispatch...");
     writer.set_debug_context("base year agent dispatch".to_string());
     let base_year_selection = run_agents_for_year(
@@ -88,7 +95,7 @@ pub fn run(model: &Model, output_path: &Path, debug_model: bool) -> Result<()> {
         year,
         &asset_pool,
         AgentRunMode::Dispatch,
-        &Prices::default(),
+        &seed_prices,
         &mut writer,
     )
     .context("Agent dispatch failed")?;
@@ -205,6 +212,31 @@ pub fn run(model: &Model, output_path: &Path, debug_model: bool) -> Result<()> {
     writer.flush()?;
 
     Ok(())
+}
+
+/// Run a full-system dispatch of the given assets to get seed prices.
+///
+/// These prices are only intended to seed the agent dispatch in the base year, so candidate assets
+/// are not considered. If there are no assets, empty prices are returned.
+#[context_manager::wrap(DispatchTimer)]
+fn run_dispatch_for_year(
+    model: &Model,
+    assets: &[AssetRef],
+    year: u32,
+    writer: &mut DataWriter,
+) -> Result<Prices> {
+    debug_assert!(assets.iter().all(|asset| !asset.is_candidate()));
+
+    if assets.is_empty() {
+        return Ok(Prices::default());
+    }
+
+    let market_demands = collect_preset_demands_for_year(&model.commodities, year);
+    let solution =
+        DispatchRun::new(model, assets, year, &market_demands).run("base year", writer)?;
+
+    // There are no previous prices in the base year, so cyclic markets are seeded with zero
+    calculate_prices_from_solutions(model, &solution, &solution, &[], &Prices::default(), year)
 }
 
 /// Create candidate assets for all potential processes in a specified year
