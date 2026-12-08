@@ -120,11 +120,18 @@ Every asset consists of either a continuous capacity or one or more equal-capaci
   Otherwise, their capacity depends on the agent type: competitive agents build new capacity in
   tranches whose size is inferred from demand at the time of investment, while portfolio and
   population agents build a continuous capacity (see [Agents][agents]).
+- Discrete capacities (whether from `num_tranches` or `tranche_size`) are not supported for
+  population agents. These agents can only own assets with continuous capacity, and the model
+  fails to load if a population agent owns an asset with tranches or if any process in its search
+  space defines a `tranche_size`.
 
 The tranches of a multi-tranche asset can be retained or mothballed independently. A
 continuous-capacity asset is retained or mothballed as a whole by competitive agents, whereas
 portfolio and population agents may retain only part of its capacity (see
-[Mothballing and Decommissioning](#mothballing-and-decommissioning)).
+[Mothballing and Decommissioning](#mothballing-and-decommissioning)). For portfolio agents, assets
+made up of tranches are handled with integer variables, so the number of tranches retained or built
+is chosen by the optimisation itself (see
+[Portfolio agents][agents-portfolio]).
 
 ## Investment Constraints
 
@@ -245,6 +252,7 @@ investment decisions as the process moves along the investment order, with each 
 assets shaping the demand seen by those upstream.
 
 [agents]: ./agents.md
+[agents-portfolio]: ./agents.md#portfolio-agents
 [framework-overview]: index.html#framework-overview
 [prices]: ./prices.md
 [model-toml]: ../file_formats/input_files.md#model-parameters-modeltoml
