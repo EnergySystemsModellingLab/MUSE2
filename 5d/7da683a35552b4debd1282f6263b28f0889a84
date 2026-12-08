@@ -161,6 +161,7 @@ benches/competitive.rs
   s_1a096aca9a2311::t_4b8c2621847380 19,110,114
   s_f6e10436c60552::t_29998a3fa5285c 115
   s_e9f319fdfdf5ba::t_d376f8f0222d87 207
+  s_e644e19a2dd23f::t_05970fcfc00694 206,218-219
 src/output.rs
   s_378dcf4051c8b4::t_fd71f92134cc0c 17-18,238,244-245,262,268,452,464-465,471,473-474,483-485
   s_378dcf4051c8b4::t_be68c7acb56112 549,1014-1015,1017-1037,1039-1040,1053-1068
@@ -453,6 +454,7 @@ src/simulation/agent.rs
   s_674d94b7e26db3::t_bc8b80c4f6b692 81-84
   s_674d94b7e26db3::t_e591e57b38c9ba 54,56-61
   s_674d94b7e26db3::t_cea5bad63510fa 4,14-15,17,21,24,27-53,55,68-80,85-109,160-166,169-223,225-259
+  s_e644e19a2dd23f::t_05970fcfc00694 120,122
 src/simulation.rs
   s_674d94b7e26db3::t_01539972969b93 121
   s_ebaf67aff77f9b::t_a8fbe5b6f96e59 122-131,122-127,128-131
@@ -604,6 +606,8 @@ src/input/process/investment_constraints.rs
   s_e9f319fdfdf5ba::t_91275986b07140 493-495
 examples/two_regions/process_investment_constraints.csv
   s_e9f319fdfdf5ba::t_a96f40b90872d8 1-6
+src/simulation/orchestration.rs
+  s_e644e19a2dd23f::t_05970fcfc00694 11,411-412,437-454,460,466-480,652,680,682,688-694,699-702,704-705,707,711,713-723,735
 ---
 {
   "schema_version": "authorship/3.0.0",
@@ -884,6 +888,14 @@ examples/two_regions/process_investment_constraints.csv
       "agent_id": {
         "tool": "github-copilot-cli",
         "id": "8bd37d8a-eb51-4605-8b07-75765390502c",
+        "model": "unknown"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    },
+    "s_e644e19a2dd23f": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "62a15724-667a-4436-9d5d-4f5d2db05434",
         "model": "unknown"
       },
       "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
