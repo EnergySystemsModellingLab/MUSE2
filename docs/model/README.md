@@ -53,9 +53,12 @@ At a high level, the user defines:
 ## Framework Overview
 
 The model operates sequentially across a series of milestone years (MSYs). For the base year,
-existing assets are commissioned and agents determine their activities with those assets fixed.
-MUSE2 derives flows and [commodity prices][prices] from the resulting activities. For each
-subsequent MSY, the model performs the following steps:
+existing assets are commissioned and a [dispatch optimisation][dispatch-optimisation] is run to
+obtain seed prices. Agents then determine their activities with the existing assets fixed, using
+these seed prices. MUSE2 derives the flows and [commodity prices][prices] for the base year from the
+agents' activities; these prices are carried forward as the price basis for the first investment
+year. For each subsequent MSY, the model
+performs the following steps:
 
 ### 1. Decommission end-of-life assets
 
@@ -96,5 +99,6 @@ the next MSY's investment.
 [investment]: ./investment.md
 [agents]: ./agents.md
 [commodity-graphs]: ./commodity_graphs.md
+[dispatch-optimisation]: ./dispatch_optimisation.md
 [prices]: ./prices.md
 [model-toml]: ../file_formats/input_files.md#model-parameters-modeltoml

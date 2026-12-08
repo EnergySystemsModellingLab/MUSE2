@@ -1,7 +1,9 @@
 # Dispatch Optimisation
 
-> **Status:** the methods described in this page are not used in the current simulation. Instead,
-> activities come directly from agent runs, and prices are derived from these activities.
+> **Status:** the full-system dispatch described in this page is only used in the base year, to
+> obtain seed prices for the agent dispatch. It is run with existing assets only (no candidate
+> assets). In all other years, activities come directly from agent runs, and prices are derived from
+> these activities.
 
 The full-system dispatch implementation calculates the least-cost operation of energy system assets
 to satisfy commodity demands for a milestone year (MSY). It is solved as a Linear Programme (LP)
