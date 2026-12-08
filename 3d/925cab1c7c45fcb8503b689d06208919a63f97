@@ -1,0 +1,23 @@
+src/simulation/agent/portfolio/optimisation.rs
+  s_3b698c4cd8c312::t_ffaa5e63a01f56 93
+  s_3b698c4cd8c312::t_19acb54a303217 115
+src/simulation/agent/portfolio.rs
+  s_3b698c4cd8c312::t_8357bba033750b 156-161,163
+  s_3b698c4cd8c312::t_f84c256026f645 164
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "3d925cab1c7c45fcb8503b689d06208919a63f97",
+  "prompts": {},
+  "sessions": {
+    "s_3b698c4cd8c312": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "e303281c-b65a-4077-ab93-1968e003120f",
+        "model": "unknown"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    }
+  }
+}
