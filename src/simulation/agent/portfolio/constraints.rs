@@ -11,24 +11,27 @@ use highs::RowProblem as Problem;
 use indexmap::IndexMap;
 use std::collections::HashMap;
 
+use super::optimisation::CapacityVar;
+
 /// Adds total capacity limit constraints to the problem.
 ///
-/// For each limited process, the sum of capacity variables across all of its assets (candidate
-/// and commissioned) must not exceed the agent's total capacity limit for that process.
+/// For each limited process, the sum of capacity across all of its assets (candidate and
+/// commissioned) must not exceed the agent's total capacity limit for that process.
 pub fn add_total_capacity_constraints(
     problem: &mut Problem,
     assets: &[AssetRef],
-    capacity_vars: &IndexMap<AssetRef, Variable>,
+    capacity_vars: &IndexMap<AssetRef, CapacityVar>,
     total_limits: &HashMap<ProcessID, Capacity>,
 ) {
     // IndexMap keeps row order deterministic
     let mut terms_by_process: IndexMap<&ProcessID, Vec<(Variable, f64)>> = IndexMap::new();
     for asset in assets {
         if total_limits.contains_key(asset.process_id()) {
+            let capacity_var = capacity_vars[asset];
             terms_by_process
                 .entry(asset.process_id())
                 .or_default()
-                .push((capacity_vars[asset], 1.0));
+                .push((capacity_var.var, capacity_var.scale()));
         }
     }
 
@@ -40,17 +43,18 @@ pub fn add_total_capacity_constraints(
 /// Adds activity constraints to the problem.
 ///
 /// Constrains the activity variables to be within the asset's per-capacity activity limits,
-/// scaled by the asset's capacity variable. Two rows (upper and lower bound) are added per
-/// time-slice selection.
+/// scaled by the asset's capacity. Two rows (upper and lower bound) are added per time-slice
+/// selection.
 pub fn add_activity_constraints(
     problem: &mut Problem,
     assets: &[AssetRef],
     activity_vars: &IndexMap<(AssetRef, TimeSliceID), Variable>,
-    capacity_vars: &IndexMap<AssetRef, Variable>,
+    capacity_vars: &IndexMap<AssetRef, CapacityVar>,
     time_slice_info: &TimeSliceInfo,
 ) {
     for asset in assets {
         let capacity_var = capacity_vars[asset];
+        let scale = capacity_var.scale();
 
         for (ts_selection, limits) in asset.iter_activity_per_capacity_limits() {
             let activity_terms = ts_selection
@@ -60,12 +64,12 @@ pub fn add_activity_constraints(
 
             // Upper bound: sum(activity) - capacity * upper_limit_per_capacity ≤ 0
             let mut upper_terms = activity_terms.clone();
-            upper_terms.push((capacity_var, -limits.end().value()));
+            upper_terms.push((capacity_var.var, -limits.end().value() * scale));
             problem.add_row(..=0.0, &upper_terms);
 
             // Lower bound: sum(activity) - capacity * lower_limit_per_capacity ≥ 0
             let mut lower_terms = activity_terms;
-            lower_terms.push((capacity_var, -limits.start().value()));
+            lower_terms.push((capacity_var.var, -limits.start().value() * scale));
             problem.add_row(0.0.., &lower_terms);
         }
     }

@@ -56,7 +56,7 @@ pub fn write_debug_info(
             asset_id: asset.id(),
             process_id: asset.process_id().clone(),
             region_id: asset.region_id().clone(),
-            capacity: *capacity,
+            capacity: capacity.total_capacity(),
         })
     {
         output_writer.serialize(row)?;
@@ -84,7 +84,7 @@ pub fn write_debug_info(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::asset::AssetPool;
+    use crate::asset::{AssetCapacity, AssetPool};
     use crate::fixture::{assets, time_slice};
     use crate::output::DataWriter;
     use indexmap::indexmap;
@@ -102,7 +102,7 @@ mod tests {
         let dir = tempdir().unwrap();
         let asset = assets.iter().next().unwrap();
         let results = ResultsMap {
-            capacities: indexmap! { asset.clone() => capacity },
+            capacities: indexmap! { asset.clone() => AssetCapacity::continuous(capacity) },
             activities: indexmap! { (asset.clone(), time_slice.clone()) => activity },
         };
 

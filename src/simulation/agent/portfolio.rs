@@ -124,11 +124,7 @@ pub fn run_agent(
         .map(|asset| (asset.clone(), asset.clone()))
         .collect::<Vec<_>>();
     for asset in &selectable {
-        // Solver noise can give tiny negative values
-        let result = results.capacities[asset];
-        let capacity = asset
-            .capacity()
-            .copy_type_rounded_up(result.max(Capacity(0.0)));
+        let capacity = results.capacities[asset];
         if capacity.is_zero() {
             continue; // existing assets left out here are mothballed by the pool
         }
