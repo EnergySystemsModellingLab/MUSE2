@@ -50,15 +50,15 @@ static PATCHES: LazyLock<PatchMap> = LazyLock::new(get_all_patches);
 #[allow(clippy::too_many_lines)]
 fn get_all_patches() -> PatchMap {
     [
-        // The simple example with gas boiler process made divisible
+        // The simple example with WNDFRM made discrete
         (
             "simple_tranche_size",
             PatchInfo::new(
                 "simple",
                 vec![
                     FilePatch::new("processes.csv")
-                        .with_deletion("RGASBR,Gas boiler,all,RSHEAT,2020,2040,1.0,")
-                        .with_addition("RGASBR,Gas boiler,all,RSHEAT,2020,2040,1.0,1000"),
+                        .with_deletion("WNDFRM,Wind farm,all,ELCTRI,2020,2040,31.54,")
+                        .with_addition("WNDFRM,Wind farm,all,ELCTRI,2020,2040,31.54,0.5"),
                 ],
                 None,
             ),

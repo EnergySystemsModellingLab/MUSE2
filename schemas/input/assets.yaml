@@ -25,6 +25,9 @@ fields:
       (note that rounding up the number of tranches can result in a total capacity greater than the
       specified capacity). If both values are omitted, the asset has continuous capacity (it is not
       divided into tranches). Must be >0 if provided.
+
+      Assets owned by `population` agents must have continuous capacity, so `num_tranches` cannot be
+      provided for them and their process cannot have a `tranche_size`.
   - name: commission_year
     type: integer
     description: The year in which to commission this asset

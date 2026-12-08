@@ -124,11 +124,7 @@ pub fn run_agent(
         .map(|asset| (asset.clone(), asset.clone()))
         .collect::<Vec<_>>();
     for asset in &selectable {
-        // Solver noise can give tiny negative values
-        let result = results.capacities[asset];
-        let capacity = asset
-            .capacity()
-            .copy_type_rounded_up(result.max(Capacity(0.0)));
+        let capacity = results.capacities[asset];
         if capacity.is_zero() {
             continue; // existing assets left out here are mothballed by the pool
         }
@@ -157,12 +153,15 @@ fn get_candidate_assets<'a>(
     year: u32,
 ) -> impl Iterator<Item = AssetRef> + 'a {
     processes.iter().map(move |process| {
-        let tranche_size = process.tranche_size.unwrap_or(Capacity(0.0));
-        let mut asset =
-            Asset::new_candidate(process.clone(), region_id.clone(), tranche_size, year).unwrap();
-        if process.tranche_size.is_none() {
+        let asset = if let Some(tranche_size) = process.tranche_size {
+            Asset::new_candidate(process.clone(), region_id.clone(), tranche_size, year).unwrap()
+        } else {
+            let mut asset =
+                Asset::new_candidate(process.clone(), region_id.clone(), Capacity(0.0), year)
+                    .unwrap();
             asset.set_capacity(AssetCapacity::continuous(Capacity(0.0)));
-        }
+            asset
+        };
         asset.into()
     })
 }
