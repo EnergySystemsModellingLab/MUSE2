@@ -1,0 +1,54 @@
+src/input/asset.rs
+  s_3b698c4cd8c312::t_0c17758c2cfa96 251,261
+  s_3b698c4cd8c312::t_3a87a8457ab9c8 3,38,47,53,62,71,79
+  s_3b698c4cd8c312::t_4bc1b615b6f703 147-153
+  s_3b698c4cd8c312::t_c7cef20713f702 236
+  s_3b698c4cd8c312::t_d8a042300dda41 335,339-394
+  s_3b698c4cd8c312::t_1c27f9087aa41f 226
+  s_3b698c4cd8c312::t_f4e738348ca876 211
+  s_3b698c4cd8c312::t_8dcb12e0afec87 169-170,173,181
+  h_e76403a1cd4bf1 146
+  s_3b698c4cd8c312::t_0d0d47f6cc7bf0 279
+  s_3b698c4cd8c312::t_e84b41cd080606 204
+src/input/agent/search_space.rs
+  s_3b698c4cd8c312::t_752b458ead6751 16
+tests/data/simple_tranche_size/asset_capacities.csv
+  s_3b698c4cd8c312::t_c124763987de3b 5-6,8-9,11-12,14-21
+tests/data/simple_tranche_size/commodity_flows.csv
+  s_3b698c4cd8c312::t_c124763987de3b 10-17,26-33,46-57,70-81,110-112,119-121,134-136,140-145,158-160,167-169,182-184,188-193,202-203,208-209,218-219,222-241,250-281,294-311,314-317,321-324,334-336,340-345,358-393,406-417,426-427,434-443,450-769
+src/input.rs
+  s_3b698c4cd8c312::t_44a1c4931e1cd5 285
+tests/data/simple_tranche_size/commodity_prices.csv
+  s_3b698c4cd8c312::t_c124763987de3b 2-42,46-177
+src/example/patches.rs
+  s_3b698c4cd8c312::t_50c11177d60353 60-65
+  s_3b698c4cd8c312::t_37b1e67da27e89 53
+tests/data/simple_tranche_size/assets.csv
+  s_3b698c4cd8c312::t_c124763987de3b 8,11-12
+src/input/agent.rs
+  s_3b698c4cd8c312::t_22055fb46b0e5b 199,296-319
+  s_3b698c4cd8c312::t_28fefa959421cb 93,99-124,320
+  s_3b698c4cd8c312::t_37fea15bf34c91 12,14,20
+  s_3b698c4cd8c312::t_675a26d2673e16 125-126,321
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "9eef66e3c1d641f4505475f2211e0e5b17bb684c",
+  "prompts": {},
+  "humans": {
+    "h_e76403a1cd4bf1": {
+      "author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    }
+  },
+  "sessions": {
+    "s_3b698c4cd8c312": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "e303281c-b65a-4077-ab93-1968e003120f",
+        "model": "unknown"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    }
+  }
+}
