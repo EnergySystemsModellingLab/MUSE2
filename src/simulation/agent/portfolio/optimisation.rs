@@ -90,7 +90,7 @@ fn add_capacity_vars(
             AssetCapacity::Discrete {
                 num_tranches,
                 tranche_size,
-            } if tranche_size > Capacity(0.0) => {
+            } => {
                 let scale = tranche_size.value();
                 let max_tranches = if asset.is_candidate() {
                     addition_limits.get(asset.process_id()).map(|limit| {
@@ -112,7 +112,7 @@ fn add_capacity_vars(
                     tranche_size: Some(tranche_size),
                 }
             }
-            _ => {
+            AssetCapacity::Continuous(_) => {
                 let var = if asset.is_candidate() {
                     match addition_limits.get(asset.process_id()) {
                         Some(limit) => problem.add_column(cost, 0.0..=limit.value()),
