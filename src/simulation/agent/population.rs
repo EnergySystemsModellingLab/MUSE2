@@ -62,9 +62,8 @@ pub fn run_agent(
     year: u32,
     debug_writer: Option<&mut DebugDataWriter>,
 ) -> Result<Selection> {
-    // Existing assets retain their current capacity as the maximum retention amount. Candidate
-    // capacity is assembled as in portfolio: discrete when the process has a tranche size and
-    // continuous otherwise.
+    // Existing assets retain their current capacity as the maximum retention amount. All capacities
+    // are continuous, as population agents cannot have discrete capacities (checked on input).
     let opt_assets = chain(
         options.existing.iter().cloned(),
         get_candidate_assets(&options.processes, region_id, year),
@@ -87,12 +86,10 @@ pub fn run_agent(
     )
 }
 
-/// Construct candidates using the same continuous/discrete capacity setup as portfolio.
+/// Construct candidates with zero continuous capacity.
 ///
-/// A candidate with a tranche size starts as one tranche; the optimisation determines its
-/// capacity and selection later rounds it down to a whole number of tranches. Candidates without a
-/// tranche size start with zero continuous capacity. No demand-derived candidate capacity scale is
-/// needed because capacity is a free variable during appraisal.
+/// No demand-derived candidate capacity scale is needed because capacity is a free variable during
+/// appraisal.
 ///
 /// # Arguments
 ///
@@ -105,12 +102,9 @@ pub fn get_candidate_assets<'a>(
     year: u32,
 ) -> impl Iterator<Item = AssetRef> + 'a {
     processes.iter().map(move |process| {
-        let tranche_size = process.tranche_size.unwrap_or(Capacity(0.0));
         let mut asset =
-            Asset::new_candidate(process.clone(), region_id.clone(), tranche_size, year).unwrap();
-        if process.tranche_size.is_none() {
-            asset.set_capacity(AssetCapacity::continuous(Capacity(0.0)));
-        }
+            Asset::new_candidate(process.clone(), region_id.clone(), Capacity(0.0), year).unwrap();
+        asset.set_capacity(AssetCapacity::continuous(Capacity(0.0)));
         asset.into()
     })
 }
@@ -210,16 +204,13 @@ pub fn select_best_assets(
         // Scale the capacity needed for the full profile to the remaining demand
         let requested_capacity =
             appraisal.capacity * remaining_demand_fraction(demand, &remaining_demand);
-        let capacity_limit = selectable_capacity(
+        let selected_capacity = selectable_capacity(
             &appraisal.asset,
             requested_capacity,
             &total_limits,
             &addition_limits,
         );
 
-        // A tranche-sized asset must not be rounded up past the demand or any remaining limit.
-        let selected_capacity =
-            round_capacity_down(appraisal.asset.capacity(), capacity_limit).total_capacity();
         if selected_capacity <= Capacity(0.0) {
             continue;
         }
@@ -376,14 +367,13 @@ fn appraise_assets(
 /// Create the asset to be selected for `capacity`, ready to be retained or commissioned.
 fn select_asset(asset: &AssetRef, capacity: Capacity, agent: &Agent) -> AssetRef {
     // Retained commissioned assets are unmothballed before reducing their capacity. Candidates are
-    // marked ready for investment before their selected tranche count is assigned.
+    // marked ready for investment before their selected capacity is assigned.
     let mut selected_asset = asset.clone().with_no_mothballed_capacity();
-    let capacity = round_capacity_down(asset.capacity(), capacity);
     let inner = selected_asset.make_mut();
     if inner.is_candidate() {
         inner.select_candidate_for_investment(agent.id.clone());
     }
-    inner.set_capacity(capacity);
+    inner.set_capacity(AssetCapacity::continuous(capacity));
     selected_asset
 }
 
@@ -424,26 +414,6 @@ fn remaining_demand_fraction(original: &DemandMap, remaining: &DemandMap) -> Dim
     }
     let remaining_total: Flow = remaining.values().copied().sum();
     (remaining_total / original_total).min(Dimensionless(1.0))
-}
-
-/// Represent a selected capacity using the asset's capacity type, rounding discrete capacity down.
-///
-/// The returned capacity never exceeds the amount available from demand or investment limits.
-///
-/// # Panics
-///
-/// If `capacity` is negative; callers must derive it from non-negative demand and limits.
-fn round_capacity_down(capacity_type: AssetCapacity, capacity: Capacity) -> AssetCapacity {
-    assert!(capacity >= Capacity(0.0), "Capacity must not be negative");
-    match capacity_type {
-        AssetCapacity::Continuous(_) => AssetCapacity::continuous(capacity),
-        AssetCapacity::Discrete { tranche_size, .. } if tranche_size > Capacity(0.0) => {
-            #[allow(clippy::cast_sign_loss, clippy::cast_possible_truncation)]
-            let num_tranches = (capacity / tranche_size).value().floor() as u32;
-            AssetCapacity::discrete(num_tranches, tranche_size)
-        }
-        AssetCapacity::Discrete { tranche_size, .. } => AssetCapacity::discrete(0, tranche_size),
-    }
 }
 
 /// Reduce a process limit by selected capacity, if that process has a configured limit.
@@ -533,49 +503,15 @@ mod tests {
     use rstest::rstest;
 
     #[rstest]
-    #[case(None, AssetCapacity::continuous(Capacity(0.0)))]
-    #[case(Some(Capacity(3.0)), AssetCapacity::single(Capacity(3.0)))]
-    fn candidate_assets_use_portfolio_capacity_setup(
-        mut process: Process,
-        #[case] tranche_size: Option<Capacity>,
-        #[case] expected_capacity: AssetCapacity,
-    ) {
-        process.tranche_size = tranche_size;
+    fn candidate_assets_have_zero_continuous_capacity(process: Process) {
         let candidates = get_candidate_assets(&[Arc::new(process)], &RegionID::from("GBR"), 2020)
             .collect::<Vec<_>>();
 
         assert_eq!(candidates.len(), 1);
-        assert_eq!(candidates[0].capacity(), expected_capacity);
-    }
-
-    #[rstest]
-    #[case(
-        AssetCapacity::continuous(Capacity(5.0)),
-        Capacity(2.5),
-        AssetCapacity::continuous(Capacity(2.5))
-    )]
-    #[case(
-        AssetCapacity::single(Capacity(2.0)),
-        Capacity(5.9),
-        AssetCapacity::discrete(2, Capacity(2.0))
-    )]
-    #[case(
-        AssetCapacity::single(Capacity(2.0)),
-        Capacity(1.9),
-        AssetCapacity::discrete(0, Capacity(2.0))
-    )]
-    fn capacity_is_rounded_down(
-        #[case] capacity_type: AssetCapacity,
-        #[case] capacity: Capacity,
-        #[case] expected: AssetCapacity,
-    ) {
-        assert_eq!(round_capacity_down(capacity_type, capacity), expected);
-    }
-
-    #[test]
-    #[should_panic(expected = "Capacity must not be negative")]
-    fn negative_capacity_cannot_be_rounded() {
-        round_capacity_down(AssetCapacity::continuous(Capacity(1.0)), Capacity(-1.0));
+        assert_eq!(
+            candidates[0].capacity(),
+            AssetCapacity::continuous(Capacity(0.0))
+        );
     }
 
     #[test]
