@@ -1,0 +1,28 @@
+examples/two_outputs/assets.csv
+  h_e76403a1cd4bf1 5
+  s_5afddde47aa42c::t_5ab9c3a9974226 3,6,8
+examples/circularity/assets.csv
+  h_e76403a1cd4bf1 5
+  s_5afddde47aa42c::t_3904a80275de3c 3,6,8,10
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "bee10673262662e29c3ac6a117e4968399f4f4e1",
+  "prompts": {},
+  "humans": {
+    "h_e76403a1cd4bf1": {
+      "author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    }
+  },
+  "sessions": {
+    "s_5afddde47aa42c": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "7fe77d3e-6a2e-4d4b-b794-4a1621c12740",
+        "model": "unknown"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    }
+  }
+}
