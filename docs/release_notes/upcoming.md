@@ -17,6 +17,8 @@
 
 ## Breaking changes
 
+- Process investment constraints in `process_investment_constraints.csv` now require an `agent_id`
+  and apply directly to that agent instead of being scaled by its share of demand.
 - Discrete capacities are no longer supported for `population` agents: a `population` agent cannot
   own an asset with `num_tranches` (or whose process has a `tranche_size`), and processes with a
   `tranche_size` cannot be in the search space of a `population` agent ([#1619])
