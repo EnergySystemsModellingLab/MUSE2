@@ -113,7 +113,7 @@ fn compute_unmet_demand(
 /// Solves the appraisal optimisation for a fixed set of assets.
 ///
 /// Returns the activity of every asset in every time slice, and the remaining unmet demand.
-pub fn solve_for_assets(
+fn solve_for_assets(
     model: &Model,
     assets: &[AssetRef],
     commodity: &Commodity,

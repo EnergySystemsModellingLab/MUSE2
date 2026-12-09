@@ -41,6 +41,11 @@ pub struct Model {
 }
 
 impl Model {
+    /// The base year of the model (i.e. the first milestone year).
+    pub fn base_year(&self) -> u32 {
+        self.parameters.milestone_years[0]
+    }
+
     /// Iterate over the model's milestone years.
     pub fn iter_years(&self) -> impl Iterator<Item = u32> + '_ {
         self.parameters.milestone_years.iter().copied()

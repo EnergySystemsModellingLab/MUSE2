@@ -36,7 +36,7 @@ use output::write_debug_info;
 /// * `region_id` - The region
 /// * `demand` - The agent's share of demand for the commodity in the region
 /// * `options` - Existing assets, processes and capacity limits available to the agent
-/// * `prices` - Commodity prices from the previous full system dispatch
+/// * `prices` - Commodity prices from the previous ironing-out iteration or seed dispatch
 /// * `year` - Current milestone year
 /// * `debug_writer` - Optional debug writer
 ///
@@ -174,7 +174,7 @@ mod tests {
     fn run_existing(demand_per_time_slice: Flow) -> (Vec<AssetRef>, Result<Selection>) {
         let model_dir = build_patched_simple_tempdir(Vec::new());
         let model = load_model(model_dir.path()).unwrap();
-        let year = model.parameters.milestone_years[0];
+        let year = model.base_year();
         let mut pool = AssetPool::new();
         pool.commission_new(year, &mut model.user_assets.clone());
 

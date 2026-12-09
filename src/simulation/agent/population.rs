@@ -441,7 +441,7 @@ mod tests {
     fn run_agent_supplies_the_full_demand_profile() {
         let model_dir = build_patched_simple_tempdir(Vec::new());
         let model = load_model(model_dir.path()).unwrap();
-        let year = model.parameters.milestone_years[0];
+        let year = model.base_year();
         let agent = &model.agents[&AgentID::from("A0_RES")];
         let commodity = &model.commodities[&CommodityID::from("RSHEAT")];
         let region_id = RegionID::from("GBR");

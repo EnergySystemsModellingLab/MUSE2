@@ -162,7 +162,7 @@ pub fn run_agents_for_single_market(
             region_id,
             commodity_id,
             year,
-            year == model.parameters.milestone_years[0],
+            year == model.base_year(),
             excluded_processes,
         );
 
@@ -433,8 +433,9 @@ pub fn collect_agent_limits(
 ///
 /// * `model` - The model
 /// * `year` - Milestone year being processed
-/// * `assets` - The asset pool (commissioned and otherwise)
-/// * `prices` - Commodity prices calculated in the previous full system dispatch
+/// * `assets` - The existing assets which may be retained
+/// * `prices` - Commodity prices from the previous ironing-out iteration (or, for the first
+///   iteration in the base year, from the seed dispatch)
 /// * `writer` - Data writer
 ///
 /// # Returns
@@ -453,7 +454,7 @@ pub fn run_agents_for_year(
     let mut net_demand = collect_preset_demands_for_year(&model.commodities, year);
 
     // Keep track of all the assets selected
-    // This includes Commissioned assets that are selected for retention, and new Ready assets
+    // This includes existing assets that are selected for retention, and new candidate assets
     let mut all_selected = Selection::default();
 
     let investment_order = &model.investment_order[&year];

@@ -48,7 +48,7 @@ use std::sync::Arc;
 /// * `region_id` - The region
 /// * `demand` - The agent's share of demand for the commodity in the region
 /// * `options` - Existing assets, processes and capacity limits available to the agent
-/// * `prices` - Commodity prices from the previous full system dispatch
+/// * `prices` - Commodity prices from the previous ironing-out iteration or seed dispatch
 /// * `year` - Current milestone year
 /// * `debug_writer` - Optional debug writer
 ///

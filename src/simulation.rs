@@ -91,7 +91,7 @@ pub fn run(model: &Model, output_path: &Path, debug_model: bool) -> Result<()> {
     let mut writer = DataWriter::create(output_path, &model.model_path, debug_model)?;
     let mut user_assets = model.user_assets.clone();
     let mut asset_pool = AssetPool::new(); // active assets
-    let base_year = model.parameters.milestone_years[0];
+    let base_year = model.base_year();
 
     // Candidates for the year being solved. These are updated at the end of each year to be those
     // for the next one.
