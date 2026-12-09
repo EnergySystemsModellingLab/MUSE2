@@ -565,7 +565,8 @@ mod tests {
     use crate::agent::{
         Agent, AgentCommodityPortionsMap, AgentObjectiveMap, AgentType, DecisionRule,
     };
-    use crate::fixture::{process, region_id};
+    use crate::asset::Asset;
+    use crate::fixture::{asset, process, region_id};
     use crate::process::{Process, ProcessInvestmentConstraint};
     use crate::region::RegionID;
     use crate::units::Capacity;
@@ -640,6 +641,45 @@ mod tests {
             collect_agent_limits(&other_agent, &region_id, &commodity_id, 2015);
         assert_eq!(addition_limits.get(&process_id), Some(&Capacity(20.0)));
         assert_eq!(total_limits.get(&process_id), Some(&Capacity(200.0)));
+    }
+
+    #[rstest]
+    #[case::base_year(true)]
+    #[case::later_year(false)]
+    fn collect_asset_options_only_offers_investment_after_base_year(
+        #[case] is_base_year: bool,
+        mut process: Process,
+        asset: Asset,
+        region_id: RegionID,
+    ) {
+        process.investment_constraints.insert(
+            ("agent1".into(), region_id.clone(), 2015),
+            Arc::new(ProcessInvestmentConstraint {
+                addition_limit: Some(Capacity(10.0)),
+                total_capacity_limit: Some(Capacity(100.0)),
+            }),
+        );
+        let commodity_id = "commodity".into();
+        let agent = agent_with_process(process, &region_id, &commodity_id);
+        let existing = AssetRef::from(asset);
+
+        let options = collect_asset_options(
+            &agent,
+            vec![existing.clone()],
+            &region_id,
+            &commodity_id,
+            2015,
+            is_base_year,
+            &IndexSet::new(),
+        );
+
+        // Existing assets are always available
+        assert_eq!(options.existing, [existing]);
+
+        // Candidate processes and limits are only available after the base year
+        assert_eq!(options.processes.len(), usize::from(!is_base_year));
+        assert_eq!(options.addition_limits.len(), usize::from(!is_base_year));
+        assert_eq!(options.total_limits.len(), usize::from(!is_base_year));
     }
 
     #[rstest]
