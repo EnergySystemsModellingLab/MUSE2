@@ -1,0 +1,28 @@
+tests/data/muse1_default/asset_capacities.csv
+  h_e76403a1cd4bf1 7,10-11,14-17,20-25,28-35,38-47
+tests/data/muse1_default/assets.csv
+  h_e76403a1cd4bf1 6-16
+tests/data/muse1_default/commodity_flows.csv
+  h_e76403a1cd4bf1 56-61,74-85,98-121,134-145,158-205,218-229,242-313,326-337,350-445,458-469,482-541
+tests/data/simple/debug_asset_selection_population.csv
+  h_e76403a1cd4bf1 2,5-7,9-10
+tests/data/simple/debug_solver.csv
+  h_e76403a1cd4bf1 2
+tests/data/two_regions/asset_capacities.csv
+  h_e76403a1cd4bf1 13,19-23,29-37,43-55,61-77,83-103
+tests/data/two_regions/assets.csv
+  h_e76403a1cd4bf1 9-30
+tests/data/two_regions/commodity_flows.csv
+  h_e76403a1cd4bf1 116-121,128-133,146-157,194-211,224-235,242-265,278-307,344-361,374-397,404-445,458-505,542-559,572-607,614-673,686-751,788-805,818-865,872-949,962-1045,1082-1099,1112-1171,1178-1213
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "b5abeb3b622260183ab4fc74b027a490fe16873c",
+  "prompts": {},
+  "humans": {
+    "h_e76403a1cd4bf1": {
+      "author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    }
+  }
+}
