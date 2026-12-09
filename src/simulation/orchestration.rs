@@ -2,13 +2,12 @@
 use super::FlowMap;
 use super::agent::run_agent;
 use super::agent::{AllDemandMap, AssetOptions, DemandMap, Selection};
-use super::dispatch::DispatchRun;
 use crate::agent::Agent;
 use crate::asset::{AssetIterator, AssetRef};
 use crate::commodity::{Commodity, CommodityID, CommodityMap};
 use crate::model::Model;
 use crate::output::DataWriter;
-use crate::process::{Process, ProcessID};
+use crate::process::ProcessID;
 use crate::region::RegionID;
 use crate::simulation::market::MarketSet;
 use crate::simulation::prices::Prices;
@@ -168,6 +167,7 @@ pub fn run_agents_for_single_market(
             .filter_agent(&agent.id)
             .filter_region(region_id)
             .filter_primary_producers_of(commodity_id)
+            .filter(|asset| !excluded_processes.contains(asset.process_id()))
             .cloned()
             .collect();
 
@@ -178,7 +178,6 @@ pub fn run_agents_for_single_market(
             region_id,
             commodity_id,
             year,
-            commodity_portion,
             excluded_processes,
         );
 
@@ -204,11 +203,11 @@ pub fn run_agents_for_single_market(
 /// turn.
 ///
 /// `feedback_processes` identifies process-region pairs that produce a cycle market and consume a
-/// market earlier in the investment order. In `Invest` mode, assets for these pairs are selected
-/// in the first pass and retained, then the remaining assets are selected in a second pass that
-/// excludes those processes. In `Dispatch` mode, there is no reselection, so all assets from the
-/// first pass are returned. A dispatch optimisation after each market updates demand for subsequent
-/// markets.
+/// market earlier in the investment order. Assets and activities for these pairs are retained from
+/// the first pass, then the remaining assets are selected in a second pass that excludes those
+/// processes. In `Dispatch` mode, capacities remain fixed in both passes. After each market, the
+/// flows of the selected assets are estimated using `flow_estimator` and used to update demand for
+/// subsequent markets.
 #[allow(clippy::too_many_arguments, clippy::too_many_lines)]
 pub fn run_agents_for_cycle(
     model: &Model,
@@ -221,15 +220,12 @@ pub fn run_agents_for_cycle(
     prices: &Prices,
     writer: &mut DataWriter,
 ) -> Result<Selection> {
-    // Precompute a joined string for logging
-    let markets_str = markets.iter().map(|(c, r)| format!("{c}|{r}")).join(", ");
     let is_feedback_asset = |asset: &AssetRef| {
         feedback_processes.contains(&(asset.process_id().clone(), asset.region_id().clone()))
     };
 
     // First pass: iterate over the markets in order, considering all processes
     let mut net_demand = demand.clone();
-    let mut assets_for_first_pass = Vec::new();
     let mut retained_first_pass = Selection::default();
     let mut excluded_flows = FlowMap::new();
     for market in markets {
@@ -257,30 +253,16 @@ pub fn run_agents_for_cycle(
             continue;
         }
 
-        if mode == AgentRunMode::Invest {
-            assets_for_first_pass.extend(selection.assets.iter().cloned());
-        }
         let mut retained = selection.clone();
-        retained.retain(|asset| mode == AgentRunMode::Dispatch || is_feedback_asset(asset));
+        retained.retain(is_feedback_asset);
         retained_first_pass.extend(retained);
 
-        // Run dispatch
-        debug!("Running cycle ({markets_str}) post {commodity_id}|{region_id} investment pass 1");
-        let solution = DispatchRun::new(model, &selection.assets, year, &net_demand)
-            .without_commodity_constraints()
-            .with_market_balance_subset(std::slice::from_ref(market))
-            .with_input_prices(&prices.shadow)
-            .run(
-                &format!("cycle ({markets_str}) post {commodity_id}|{region_id} investment pass 1"),
-                writer,
-            )
-            .with_context(|| format!("Dispatch failed for cycle ({markets_str})"))?;
-        debug!("Completed cycle ({markets_str}) post {commodity_id}|{region_id} investment pass 1");
+        // Determine the flows of the newly selected assets
+        let flows = selection.flow_map();
 
         // Update demand map with flows from newly selected assets
-        let flows = solution.create_flow_map();
         for ((asset, commodity_id, time_slice), flow) in &flows {
-            if mode == AgentRunMode::Invest && is_feedback_asset(asset) {
+            if is_feedback_asset(asset) {
                 excluded_flows
                     .entry((asset.clone(), commodity_id.clone(), time_slice.clone()))
                     .and_modify(|stored_flow| *stored_flow += *flow)
@@ -290,14 +272,14 @@ pub fn run_agents_for_cycle(
         update_net_demand_map(&mut net_demand, &flows, &selection.assets);
     }
 
-    if mode == AgentRunMode::Dispatch {
-        return Ok(retained_first_pass);
-    }
-
     // Second pass: iterate over the markets in the same order, excluding feedback processes, with
     // demand updated to account for the flows of feedback assets retained from the first pass
     let mut net_demand = demand.clone();
-    update_net_demand_map(&mut net_demand, &excluded_flows, &assets_for_first_pass);
+    update_net_demand_map(
+        &mut net_demand,
+        &excluded_flows,
+        &retained_first_pass.assets,
+    );
     let mut second_pass = Selection::default();
     for market in markets {
         let (commodity_id, region_id) = market.clone();
@@ -328,25 +310,11 @@ pub fn run_agents_for_cycle(
             continue;
         }
 
-        // Run dispatch
-        debug!("Running cycle ({markets_str}) post {commodity_id}|{region_id} investment pass 2");
-        let solution = DispatchRun::new(model, &selection.assets, year, &net_demand)
-            .without_commodity_constraints()
-            .with_market_balance_subset(std::slice::from_ref(market))
-            .with_input_prices(&prices.shadow)
-            .run(
-                &format!("cycle ({markets_str}) post {commodity_id}|{region_id} investment pass 2"),
-                writer,
-            )
-            .with_context(|| format!("Dispatch failed for cycle ({markets_str})"))?;
-        debug!("Completed cycle ({markets_str}) post {commodity_id}|{region_id} investment pass 2");
+        // Determine the flows of the newly selected assets
+        let flows = selection.flow_map();
 
         // Update demand map with flows from newly selected assets
-        update_net_demand_map(
-            &mut net_demand,
-            &solution.create_flow_map(),
-            &selection.assets,
-        );
+        update_net_demand_map(&mut net_demand, &flows, &selection.assets);
         second_pass.extend(selection);
     }
 
@@ -409,20 +377,19 @@ where
 ///
 /// In `Dispatch` mode, all of the agent's assets are committed and there are no candidate processes
 /// or limits. In `Invest` mode, the agent's assets and search-space processes are available for
-/// selection (excluding any in `excluded_processes`), along with the agent's share of the addition
-/// and total capacity limits.
+/// selection (excluding any processes in `excluded_processes`), along with the addition and total
+/// capacity limits defined for the agent.
 ///
 /// # Arguments
 ///
 /// * `mode` – Whether agents dispatch committed assets or make investment decisions.
 /// * `agent` – Agent for which options are collected.
-/// * `agent_assets` – Assets owned by the agent which are relevant to this market.
+/// * `agent_assets` – Assets owned by the agent which are relevant to this market, already
+///   excluding any whose process is in `excluded_processes`.
 /// * `region_id` – Region of the market.
 /// * `commodity_id` – Commodity of the market.
 /// * `year` – Milestone year being solved.
-/// * `commodity_portion` – Agent's fractional share of commodity demand, used to scale limits.
 /// * `excluded_processes` – Processes which must not be selected in `Invest` mode.
-#[allow(clippy::too_many_arguments)]
 fn collect_asset_options(
     mode: AgentRunMode,
     agent: &Agent,
@@ -430,7 +397,6 @@ fn collect_asset_options(
     region_id: &RegionID,
     commodity_id: &CommodityID,
     year: u32,
-    commodity_portion: Dimensionless,
     excluded_processes: &IndexSet<ProcessID>,
 ) -> AssetOptions {
     match mode {
@@ -438,67 +404,47 @@ fn collect_asset_options(
             committed: agent_assets,
             ..AssetOptions::default()
         },
-        AgentRunMode::Invest => AssetOptions {
-            existing: agent_assets
-                .into_iter()
-                .filter(|asset| !excluded_processes.contains(asset.process_id()))
-                .collect(),
-            processes: agent
-                .iter_search_space(region_id, commodity_id, year)
-                .filter(|process| !excluded_processes.contains(&process.id))
-                .cloned()
-                .collect(),
-            addition_limits: collect_agent_limits(
-                agent,
-                region_id,
-                commodity_id,
-                year,
-                commodity_portion,
-                Process::agent_addition_limit,
-            ),
-            total_limits: collect_agent_limits(
-                agent,
-                region_id,
-                commodity_id,
-                year,
-                commodity_portion,
-                Process::agent_total_limit,
-            ),
-            ..AssetOptions::default()
-        },
+        AgentRunMode::Invest => {
+            let (addition_limits, total_limits) =
+                collect_agent_limits(agent, region_id, commodity_id, year);
+            AssetOptions {
+                existing: agent_assets,
+                processes: agent
+                    .iter_search_space(region_id, commodity_id, year)
+                    .filter(|process| !excluded_processes.contains(&process.id))
+                    .cloned()
+                    .collect(),
+                addition_limits,
+                total_limits,
+                ..AssetOptions::default()
+            }
+        }
     }
 }
 
 /// Collects capacity limits for all processes in the agent's search space for a given market.
 ///
-/// Processes without a defined limit are excluded from the returned map. The limit type is
-/// determined by `get_agent_limit`, which should be one of [`Process::agent_addition_limit`] (the
-/// agent's share of the annual addition limit) or [`Process::agent_total_limit`] (the agent's share
-/// of the maximum total installed capacity).
-///
-/// # Arguments
-///
-/// * `agent` – Agent whose search space is queried.
-/// * `region_id` – Region for which limits are calculated.
-/// * `commodity_id` – Commodity for which limits are calculated.
-/// * `year` – Milestone year being solved.
-/// * `commodity_portion` – Agent's fractional share of commodity demand, used to scale limits.
-/// * `get_agent_limit` – Method on [`Process`] that returns the limit value.
+/// Processes without a defined limit are excluded from the returned maps.
 pub fn collect_agent_limits(
     agent: &Agent,
     region_id: &RegionID,
     commodity_id: &CommodityID,
     year: u32,
-    commodity_portion: Dimensionless,
-    get_agent_limit: fn(&Process, &RegionID, u32, Dimensionless) -> Option<Capacity>,
-) -> HashMap<ProcessID, Capacity> {
-    agent
-        .iter_search_space(region_id, commodity_id, year)
-        .filter_map(|process| {
-            get_agent_limit(process, region_id, year, commodity_portion)
-                .map(|limit| (process.id.clone(), limit))
-        })
-        .collect()
+) -> (HashMap<ProcessID, Capacity>, HashMap<ProcessID, Capacity>) {
+    let mut addition_limits = HashMap::new();
+    let mut total_limits = HashMap::new();
+    for process in agent.iter_search_space(region_id, commodity_id, year) {
+        let Some(constraint) = process.investment_constraint(&agent.id, region_id, year) else {
+            continue;
+        };
+        if let Some(limit) = constraint.addition_limit {
+            addition_limits.insert(process.id.clone(), limit);
+        }
+        if let Some(limit) = constraint.total_capacity_limit {
+            total_limits.insert(process.id.clone(), limit);
+        }
+    }
+    (addition_limits, total_limits)
 }
 
 /// Run agents for a milestone year, either dispatching committed assets or choosing investments.
@@ -526,8 +472,7 @@ pub fn run_agents_for_year(
     writer: &mut DataWriter,
 ) -> Result<Selection> {
     // Initialise net demand map
-    let preset_demands = collect_preset_demands_for_year(&model.commodities, year);
-    let mut net_demand = preset_demands.clone();
+    let mut net_demand = collect_preset_demands_for_year(&model.commodities, year);
 
     // Keep track of all the assets selected
     // This includes Commissioned assets that are selected for retention, and new Ready assets
@@ -538,11 +483,6 @@ pub fn run_agents_for_year(
         "Investment order for year '{year}': {}",
         investment_order.iter().join(" -> ")
     );
-
-    // Keep track of the markets that have been seen so far. This will be used to apply
-    // balance constraints in the dispatch optimisation - we only apply balance constraints for
-    // markets that have been seen so far.
-    let mut seen_markets = Vec::new();
 
     // Iterate over market sets in the investment order for this year
     for market_set in investment_order {
@@ -558,12 +498,7 @@ pub fn run_agents_for_year(
             writer,
         )?;
 
-        // Update our list of seen markets
-        for market in market_set.iter_markets() {
-            seen_markets.push(market.clone());
-        }
-
-        // If no assets have been selected, skip dispatch optimisation
+        // If no assets have been selected, move on
         // **TODO**: this probably means there's no demand for the market, which we could
         // presumably preempt
         if selection.is_empty() {
@@ -572,28 +507,14 @@ pub fn run_agents_for_year(
         }
 
         // Add the selected assets to the list of all selected assets
-        let selected_assets = selection.assets.clone();
-        all_selected.extend(selection);
+        let new_selection = selection;
+        all_selected.extend(new_selection.clone());
 
-        // Perform dispatch optimisation with assets that have been selected so far
-        // **TODO**: presumably we only need to do this for selected_assets, as assets added in
-        // previous iterations should not change
-        debug!("Running post-investment dispatch for '{market_set}'");
-
-        // As upstream markets by definition will not yet have producers, we explicitly set
-        // their prices using external values so that they don't appear free
-        let solution = DispatchRun::new(model, &all_selected.assets, year, &preset_demands)
-            .without_commodity_constraints()
-            .with_market_balance_subset(&seen_markets)
-            .with_input_prices(&prices.shadow)
-            .run(&format!("post {market_set} investment"), writer)?;
+        // Determine the flows of the assets selected so far
+        let flows = new_selection.flow_map();
 
         // Update demand map with flows from newly added assets
-        update_net_demand_map(
-            &mut net_demand,
-            &solution.create_flow_map(),
-            &selected_assets,
-        );
+        update_net_demand_map(&mut net_demand, &flows, &new_selection.assets);
     }
 
     Ok(all_selected)
@@ -670,7 +591,7 @@ mod tests {
     use crate::fixture::{process, region_id};
     use crate::process::{Process, ProcessInvestmentConstraint};
     use crate::region::RegionID;
-    use crate::units::{Capacity, Dimensionless};
+    use crate::units::Capacity;
     use rstest::rstest;
     use std::collections::HashMap;
     use std::sync::Arc;
@@ -698,39 +619,50 @@ mod tests {
     }
 
     #[rstest]
-    fn collect_agent_limits_uses_search_space(mut process: Process, region_id: RegionID) {
+    fn collect_agent_limits_uses_agent_specific_limits(mut process: Process, region_id: RegionID) {
         process.investment_constraints.insert(
-            (region_id.clone(), 2015),
+            ("agent1".into(), region_id.clone(), 2015),
             Arc::new(ProcessInvestmentConstraint {
                 addition_limit: Some(Capacity(10.0)),
                 total_capacity_limit: Some(Capacity(100.0)),
+            }),
+        );
+        process.investment_constraints.insert(
+            ("agent2".into(), region_id.clone(), 2015),
+            Arc::new(ProcessInvestmentConstraint {
+                addition_limit: Some(Capacity(20.0)),
+                total_capacity_limit: Some(Capacity(200.0)),
             }),
         );
         let commodity_id = "commodity".into();
         let process_id = process.id.clone();
         let agent = agent_with_process(process, &region_id, &commodity_id);
 
-        let result = collect_agent_limits(
+        let (addition_limits, total_limits) =
+            collect_agent_limits(&agent, &region_id, &commodity_id, 2015);
+        assert_eq!(addition_limits.get(&process_id), Some(&Capacity(10.0)));
+        assert_eq!(total_limits.get(&process_id), Some(&Capacity(100.0)));
+
+        let options = collect_asset_options(
+            AgentRunMode::Invest,
             &agent,
+            Vec::new(),
             &region_id,
             &commodity_id,
             2015,
-            Dimensionless(0.5),
-            Process::agent_addition_limit,
+            &IndexSet::new(),
         );
+        assert_eq!(options.addition_limits, addition_limits);
+        assert_eq!(options.total_limits, total_limits);
 
-        assert_eq!(result.get(&process_id), Some(&Capacity(5.0)));
-
-        let result = collect_agent_limits(
-            &agent,
-            &region_id,
-            &commodity_id,
-            2015,
-            Dimensionless(0.5),
-            Process::agent_total_limit,
-        );
-
-        assert_eq!(result.get(&process_id), Some(&Capacity(50.0)));
+        let other_agent = Agent {
+            id: "agent2".into(),
+            ..agent
+        };
+        let (addition_limits, total_limits) =
+            collect_agent_limits(&other_agent, &region_id, &commodity_id, 2015);
+        assert_eq!(addition_limits.get(&process_id), Some(&Capacity(20.0)));
+        assert_eq!(total_limits.get(&process_id), Some(&Capacity(200.0)));
     }
 
     #[rstest]
@@ -742,14 +674,7 @@ mod tests {
         let process_id = process.id.clone();
         let agent = agent_with_process(process, &region_id, &commodity_id);
 
-        let result = collect_agent_limits(
-            &agent,
-            &region_id,
-            &commodity_id,
-            2015,
-            Dimensionless(1.0),
-            Process::agent_addition_limit,
-        );
+        let (result, _) = collect_agent_limits(&agent, &region_id, &commodity_id, 2015);
 
         assert!(!result.contains_key(&process_id));
     }

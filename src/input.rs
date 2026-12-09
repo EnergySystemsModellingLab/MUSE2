@@ -282,8 +282,16 @@ pub fn load_model<P: AsRef<Path>>(model_dir: P) -> Result<Model> {
         &region_ids,
         years,
     )?;
-    let agent_ids = agents.keys().cloned().collect();
-    let user_assets = read_user_assets(model_dir.as_ref(), &agent_ids, &processes, &region_ids)?;
+    for (process_id, process) in &processes {
+        for (agent_id, _, _) in process.investment_constraints.keys() {
+            ensure!(
+                agents.contains_key(agent_id),
+                "Unknown agent ID '{agent_id}' in investment constraints for process \
+                 '{process_id}'"
+            );
+        }
+    }
+    let user_assets = read_user_assets(model_dir.as_ref(), &agents, &processes, &region_ids)?;
 
     // Build and validate commodity graphs for all regions and years
     let commodity_graphs = build_commodity_graphs_for_model(&processes, &region_ids, years);

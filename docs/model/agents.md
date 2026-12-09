@@ -21,10 +21,10 @@ Each agent has:
 
 During [investment][investment], the asset selection algorithm of each agent is called once for
 every market (commodity–region pair) that the agent is responsible for, with the agent's share of
-demand and its share of any [investment constraints][investment-constraints]. It returns the assets
-selected by the agent: the existing assets to retain and the new candidate assets to build. The rest
-of the investment process (the investment order, handling of circularities, partial system
-dispatch, mothballing, etc.) is the same for all agent types.
+demand and any [investment constraints][investment-constraints] defined for that agent. It returns
+the assets selected by the agent: the existing assets to retain and the new candidate assets to
+build. The rest of the investment process (the investment order, handling of circularities,
+activity-derived flow propagation, mothballing, etc.) is the same for all agent types.
 
 The `agent_type` column of [`agents.csv`][agents-csv] selects competitive agents (`competitive`),
 portfolio agents (`portfolio`), or population agents (`population`).
@@ -42,8 +42,8 @@ feasible options remain.
 
 ### Commodity prices used in appraisal
 
-Investment appraisal uses two price sets calculated from the previous MSY's dispatch (or from the
-previous [ironing-out loop][framework-overview] iteration if enabled):
+Investment appraisal uses two price sets calculated from the previous MSY's agent activities (or
+from the previous [ironing-out loop][framework-overview] iteration if enabled):
 
 - **Market prices** \\( \pi\_{c,r,t} \\): used for activity coefficients in the mini dispatch and
   for the investment metric (Cost Index or SNAS).
@@ -272,8 +272,7 @@ with the updated set of selected assets. This continues until:
 
 - The remaining demand falls below `remaining_demand_absolute_tolerance`
   (in [`model.toml`][model-toml]), or
-- No feasible options remain. In this case, a warning is logged and the loop ends early. The
-  unmet demand may still be satisfied during the full system dispatch, but is not guaranteed.
+- No feasible options remain. In this case, a warning is logged and the loop ends early.
 
 If demand cannot be met at all due to overly restrictive investment constraints, the simulation
 terminates with an error.
@@ -387,9 +386,11 @@ available options.
 
 ## Portfolio agents
 
-Portfolio agents select all of their assets for a market at once, by solving a single linear
-program (LP). This chooses the capacity and activity of every option together, so as to meet the
-agent's share of demand at the lowest total cost.
+Portfolio agents select all of their assets for a market at once, by solving a single optimisation.
+This chooses the capacity and activity of every option together, so as to meet the agent's share of
+demand at the lowest total cost. The optimisation is a linear program (LP), unless any option has
+discrete capacity (made up of [tranches][asset-capacities]), in which case it is a mixed-integer
+linear program (MILP), which can take longer to solve.
 
 ### Options
 
@@ -402,9 +403,12 @@ The options considered are the agent's [investment options][investment-options]:
 
 ### Decision variables
 
-For each option \\( a \\), the LP has:
+For each option \\( a \\), the optimisation has:
 
-- a capacity variable \\( K_a \\), which is continuous; and
+- a capacity variable \\( K_a \\), which is continuous if the option has continuous capacity. If
+  the option has discrete capacity, with tranche size \\( s_a \\), it instead has a non-negative
+  **integer** variable \\( N_a \\) counting tranches, so that \\( K_a = s_a N_a \\) (the
+  formulas below use \\( K_a \\) for both); and
 - an activity variable \\( A_{a,t} \ge 0 \\) for each time slice \\( t \\).
 
 The capacity variables are bounded as follows:
@@ -412,14 +416,16 @@ The capacity variables are bounded as follows:
 - **Candidate assets**: \\( 0 \le K_a \le \mathrm{MaxInstallableCapacity}\_p \\), where
   \\( \mathrm{MaxInstallableCapacity}\_p \\) is the agent's
   [addition limit][investment-constraints] for the candidate's process \\( p \\). If the process
-  has no addition limit, there is no upper bound.
+  has no addition limit, there is no upper bound. For discrete capacity, the limit is rounded
+  down to a whole number of tranches.
 - **Existing assets**: \\( 0 \le K_a \le \mathrm{Capacity}\_a \\), where
   \\( \mathrm{Capacity}\_a \\) is the asset's current capacity, including any mothballed
-  capacity. Existing assets can therefore be reduced in size, but not expanded.
+  capacity. Existing assets can therefore be reduced in size, but not expanded. For discrete
+  capacity, this means at most the asset's current number of tranches.
 
 ### Optimisation objective
 
-The LP minimises the total annual cost of the selected assets:
+The optimisation minimises the total annual cost of the selected assets:
 
 \\[
   \min \sum_a \mathrm{AFC}\_a \cdot K_a
@@ -477,11 +483,12 @@ where:
 
 ### Selecting assets from the solution
 
-Once the LP has been solved, the selected assets are constructed from the capacity variables:
+Once the optimisation has been solved, the selected assets are constructed from the capacity
+variables:
 
-1. For assets made up of tranches (including candidates for processes with a `tranche_size`), the
-   capacity is rounded **up** to a whole number of tranches. Continuous capacities are used as
-   they are.
+1. Capacities are used as they are. Assets made up of tranches (including candidates for processes
+   with a `tranche_size`) already have a whole number of tranches, since the tranche counts are
+   integer variables in the optimisation.
 2. Options with zero capacity are discarded. Existing assets that are discarded, and any capacity
    of existing assets beyond the selected capacity, are
    [mothballed][mothballing].
@@ -510,8 +517,9 @@ The options considered are the agent's [investment options][investment-options]:
 
 ### Appraisal
 
-A candidate asset has [continuous capacity][asset-capacities] unless its process defines a
-`tranche_size`, in which case its capacity is in whole multiples of that size. The appraisal finds
+A candidate asset has [continuous capacity][asset-capacities], since population agents do not
+support discrete capacities (a model in which a population agent has a process with a
+`tranche_size` in its search space is rejected when it is loaded). The appraisal finds
 the capacity needed for the full demand profile; the capacity and investment limits described under
 [Population agent asset selection](#population-agent-asset-selection) are applied when assets are
 selected.
@@ -550,11 +558,10 @@ commissioned assets rank ahead of older ones. Any remaining ties keep the option
 1. Rank existing assets and candidates together by their appraisal metric, with lower-cost options
    first.
 2. Consider options in merit order. For each option, scale its full-demand capacity to the fraction
-   of demand that remains. Limit the selected capacity by the available capacity and the agent's
-   share of any investment constraints (process limits scaled by the agent's share of demand).
+   of demand that remains. Limit the selected capacity by the available capacity and any
+   investment constraints defined for that agent.
    Candidate capacity is limited by both the process's `addition_limit` and `total_capacity_limit`;
-   existing capacity is limited by its total capacity and any `total_capacity_limit`. Round
-   discrete capacity down to whole tranches so it does not exceed demand or a limit. Scale the
+   existing capacity is limited by its total capacity and any `total_capacity_limit`. Scale the
    fitted activity profile by the ratio of selected capacity to its full-demand capacity, and
    subtract the resulting supply from the remaining demand. Any existing capacity not retained
    remains mothballed.

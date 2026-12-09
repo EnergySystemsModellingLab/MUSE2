@@ -9,13 +9,15 @@ use crate::process::ProcessMap;
 use crate::region::{RegionID, parse_region_str};
 use anyhow::{Context, Result, bail, ensure};
 use indexmap::IndexSet;
+use itertools::Itertools;
 use serde::Deserialize;
+use std::collections::BTreeSet;
 use std::path::Path;
 
 mod objective;
 use objective::read_agent_objectives;
 mod search_space;
-use search_space::read_agent_search_spaces;
+use search_space::{AGENT_SEARCH_SPACES_FILE_NAME, read_agent_search_spaces};
 mod commodity_portion;
 use commodity_portion::read_agent_commodity_portions;
 
@@ -88,9 +90,38 @@ pub fn read_agents(
     for (id, agent) in &mut agents {
         agent.objectives = objectives.remove(id).unwrap();
         agent.search_space = search_spaces.remove(id).unwrap();
+        validate_search_space_capacity_type(agent)?;
     }
 
     Ok(agents)
+}
+
+/// Check that a population agent's search space has no processes with a `tranche_size`.
+///
+/// Population agents represent large numbers of small assets, so discrete capacities do not apply
+/// to them.
+fn validate_search_space_capacity_type(agent: &Agent) -> Result<()> {
+    if agent.agent_type != AgentType::Population {
+        return Ok(());
+    }
+
+    let discrete_processes = agent
+        .search_space
+        .values()
+        .flat_map(|processes| processes.iter())
+        .filter(|process| process.tranche_size.is_some())
+        .map(|process| process.id.to_string())
+        .collect::<BTreeSet<_>>();
+    ensure!(
+        discrete_processes.is_empty(),
+        "Population agent {} has processes with a tranche_size in its search space: {}. Discrete \
+        capacities are not supported for population agents; remove the tranche_size or restrict \
+        the agent's search space in {AGENT_SEARCH_SPACES_FILE_NAME}",
+        agent.id,
+        discrete_processes.iter().join(", ")
+    );
+
+    Ok(())
 }
 
 /// Read agents info from the `agents.csv` file.
@@ -165,9 +196,8 @@ where
 mod tests {
     use super::*;
     use crate::agent::DecisionRule;
-    use crate::fixture::assert_patched_runs_ok_simple;
+    use crate::fixture::patch_and_validate_simple;
     use crate::patch::FilePatch;
-    use itertools::Itertools;
     use rstest::rstest;
     use std::{fs, iter};
     use tempfile::tempdir;
@@ -263,22 +293,28 @@ mod tests {
     }
 
     #[rstest]
-    #[case::all_competitive(["competitive"; 4])]
-    #[case::all_portfolio(["portfolio"; 4])]
-    #[case::mixed(["competitive", "portfolio", "competitive", "portfolio"])]
-    fn model_runs_with_agent_types(#[case] agent_types: [&str; 4]) {
-        let mut lines = vec![
-            "id,description,regions,decision_rule,decision_lexico_tolerance,agent_type".to_string(),
+    #[case::default_search_space(&[])]
+    #[case::explicit_search_space(&[
+        "agent_id,commodity_id,years,search_space",
+        "A0_RES,RSHEAT,all,RGASBR;RELCHP",
+    ])]
+    fn population_agent_search_space_cannot_have_tranche_size(#[case] search_space: &[&str]) {
+        let mut patches = vec![
+            FilePatch::new("processes.csv")
+                .with_deletion("RGASBR,Gas boiler,all,RSHEAT,2020,2040,1.0,")
+                .with_addition("RGASBR,Gas boiler,all,RSHEAT,2020,2040,1.0,1000"),
         ];
-        for (id, agent_type) in ["A0_GEX", "A0_GPR", "A0_ELC", "A0_RES"]
-            .iter()
-            .zip(agent_types)
-        {
-            lines.push(format!("{id},,all,single,,{agent_type}"));
+        if !search_space.is_empty() {
+            patches.push(FilePatch::new("agent_search_spaces.csv").with_replacement(search_space));
         }
-        let lines = lines.iter().map(String::as_str).collect_vec();
-        assert_patched_runs_ok_simple!(vec![
-            FilePatch::new(AGENT_FILE_NAME).with_replacement(&lines)
-        ]);
+
+        let error = patch_and_validate_simple!(patches).unwrap_err();
+        assert!(
+            error.to_string().starts_with(
+                "Population agent A0_RES has processes with a tranche_size in its search \
+                space: RGASBR."
+            ),
+            "Unexpected error: {error}"
+        );
     }
 }

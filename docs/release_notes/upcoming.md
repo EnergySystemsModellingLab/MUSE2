@@ -11,9 +11,17 @@
   rather than appraising options one at a time ([#1574])
 - A new `population` agent type represents a population of discrete entities with identical needs,
   such as households, and selects assets in merit order ([#1603])
+- The `portfolio` agent type now handles discrete capacities (from `tranche_size` in `processes.csv`
+  or `num_tranches` in `assets.csv`) properly, using integer variables in its optimisation rather than
+  rounding capacities up afterwards. This can make the optimisation slower ([#1619])
 
 ## Breaking changes
 
+- Process investment constraints in `process_investment_constraints.csv` now require an `agent_id`
+  and apply directly to that agent instead of being scaled by its share of demand.
+- Discrete capacities are no longer supported for `population` agents: a `population` agent cannot
+  own an asset with `num_tranches` (or whose process has a `tranche_size`), and processes with a
+  `tranche_size` cannot be in the search space of a `population` agent ([#1619])
 - The `capacity_margin` parameter has been removed ([#1557])
 - `portfolio` is now the default agent type. To keep the previous investment behaviour, set
   `agent_type` to `competitive` in `agents.csv` ([#1574])
@@ -28,3 +36,4 @@
 [#1557]: https://github.com/EnergySystemsModellingLab/MUSE2/pull/1557
 [#1574]: https://github.com/EnergySystemsModellingLab/MUSE2/pull/1574
 [#1603]: https://github.com/EnergySystemsModellingLab/MUSE2/pull/1603
+[#1619]: https://github.com/EnergySystemsModellingLab/MUSE2/issues/1619

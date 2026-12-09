@@ -215,7 +215,7 @@ pub fn handle_run_command(model_path: &Path, opts: &RunOpts, logger: SetLogger) 
     );
 
     info!(
-        "--- Total time spent in investment steps: {:.1}ms",
+        "--- Total time spent in agent optimisations: {:.1}ms",
         InvestmentContext::total_time()
     );
     info!(

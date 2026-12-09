@@ -50,41 +50,15 @@ static PATCHES: LazyLock<PatchMap> = LazyLock::new(get_all_patches);
 #[allow(clippy::too_many_lines)]
 fn get_all_patches() -> PatchMap {
     [
-        // The simple example with gas boiler process made divisible
+        // The simple example with WNDFRM made discrete
         (
             "simple_tranche_size",
             PatchInfo::new(
                 "simple",
                 vec![
                     FilePatch::new("processes.csv")
-                        .with_deletion("RGASBR,Gas boiler,all,RSHEAT,2020,2040,1.0,")
-                        .with_addition("RGASBR,Gas boiler,all,RSHEAT,2020,2040,1.0,1000"),
-                ],
-                None,
-            ),
-        ),
-        // The simple example with objective type set to NPV for one agent
-        (
-            "simple_npv",
-            PatchInfo::new(
-                "simple",
-                vec![
-                    FilePatch::new("agent_objectives.csv")
-                        .with_deletion("A0_RES,all,lcox,,")
-                        .with_addition("A0_RES,all,npv,,"),
-                ],
-                None,
-            ),
-        ),
-        (
-            // The circularity example with Agent A0_ELC's objective type set to NPV
-            "circularity_npv",
-            PatchInfo::new(
-                "circularity",
-                vec![
-                    FilePatch::new("agent_objectives.csv")
-                        .with_deletion("A0_ELC,all,lcox,,")
-                        .with_addition("A0_ELC,all,npv,,"),
+                        .with_deletion("WNDFRM,Wind farm,all,ELCTRI,2020,2040,31.54,")
+                        .with_addition("WNDFRM,Wind farm,all,ELCTRI,2020,2040,31.54,0.5"),
                 ],
                 None,
             ),
@@ -146,6 +120,19 @@ fn get_all_patches() -> PatchMap {
         (
             "simple_mothball",
             PatchInfo::new("simple", vec![], Some("mothball_years = 10")),
+        ),
+        // The simple example with a competitive agent
+        (
+            "simple_competitive",
+            PatchInfo::new(
+                "simple",
+                vec![
+                    FilePatch::new("agents.csv")
+                        .with_deletion("A0_ELC,Electricity generators,all,single,,portfolio")
+                        .with_addition("A0_ELC,Electricity generators,all,single,,competitive"),
+                ],
+                None,
+            ),
         ),
     ]
     .into_iter()

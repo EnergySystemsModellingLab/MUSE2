@@ -203,6 +203,8 @@ fn criterion_benchmark(c: &mut Criterion) {
                 .iter_search_space(region_id, &commodity.id, YEAR)
                 .cloned()
                 .collect();
+            let (addition_limits, total_limits) =
+                collect_agent_limits(&agent, region_id, &commodity.id, YEAR);
             let options = AssetOptions {
                 committed: Vec::new(),
                 existing: existing_assets
@@ -213,22 +215,8 @@ fn criterion_benchmark(c: &mut Criterion) {
                     .cloned()
                     .collect(),
                 processes,
-                addition_limits: collect_agent_limits(
-                    &agent,
-                    region_id,
-                    &commodity.id,
-                    YEAR,
-                    commodity_portion,
-                    Process::agent_addition_limit,
-                ),
-                total_limits: collect_agent_limits(
-                    &agent,
-                    region_id,
-                    &commodity.id,
-                    YEAR,
-                    commodity_portion,
-                    Process::agent_total_limit,
-                ),
+                addition_limits,
+                total_limits,
             };
 
             group.bench_with_input(
