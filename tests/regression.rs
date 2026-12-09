@@ -34,6 +34,7 @@ mod regression {
     define_regression_test_with_patches!(simple_ironing_out);
     define_regression_test_with_patches!(simple_mothball);
     define_regression_test_with_patches!(simple_competitive);
+    define_regression_test_with_patches!(simple_two_agents);
 }
 
 /// Tolerance for comparing floating-point values in CSV lines.
