@@ -38,8 +38,12 @@
 
 ## Bug fixes
 
+- Full-system dispatch now constrains agents' production to respect their commodity portions
+  ([#1643])
+
 [#1548]: https://github.com/EnergySystemsModellingLab/MUSE2/pull/1548
 [#1557]: https://github.com/EnergySystemsModellingLab/MUSE2/pull/1557
 [#1574]: https://github.com/EnergySystemsModellingLab/MUSE2/pull/1574
 [#1603]: https://github.com/EnergySystemsModellingLab/MUSE2/pull/1603
 [#1619]: https://github.com/EnergySystemsModellingLab/MUSE2/issues/1619
+[#1643]: https://github.com/EnergySystemsModellingLab/MUSE2/pull/1643
