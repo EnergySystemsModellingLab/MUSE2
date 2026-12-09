@@ -29,7 +29,6 @@ use metrics::{
     AppraisalOutput, appraise_investment, count_equal_and_best_appraisal_outputs,
     sort_and_filter_appraisal_outputs,
 };
-use optimisation::solve_for_assets;
 use output::write_debug_info;
 use rayon::prelude::*;
 use std::collections::HashMap;
@@ -38,9 +37,8 @@ use std::sync::Arc;
 /// Run the competitive algorithm for an agent to meet its share of demand for a commodity in a
 /// region.
 ///
-/// Committed assets are dispatched first and always selected unchanged. Existing assets of the
-/// agent which produce the commodity compete with candidate assets from the agent's search space to
-/// meet any remaining demand.
+/// Existing assets of the agent which produce the commodity compete with candidate assets from the
+/// agent's search space to meet demand.
 ///
 /// # Arguments
 ///
@@ -49,17 +47,15 @@ use std::sync::Arc;
 /// * `commodity` - The commodity for which demand must be met
 /// * `region_id` - The region
 /// * `demand` - The agent's share of demand for the commodity in the region
-/// * `options` - Committed assets, existing assets, processes and capacity limits available to the
-///   agent
+/// * `options` - Existing assets, processes and capacity limits available to the agent
 /// * `prices` - Commodity prices from the previous full system dispatch
 /// * `year` - Current milestone year
 /// * `debug_writer` - Optional debug writer
 ///
 /// # Returns
 ///
-/// The assets selected (including committed assets and retained commissioned assets) along with
-/// their activities from the final appraisal round, or an error. An error is also returned if
-/// demand cannot be met.
+/// The assets selected (including retained commissioned assets) along with their activities from
+/// the final appraisal round, or an error. An error is also returned if demand cannot be met.
 #[allow(clippy::too_many_arguments, clippy::too_many_lines)]
 pub fn run_agent(
     model: &Model,
@@ -72,8 +68,6 @@ pub fn run_agent(
     year: u32,
     mut debug_writer: Option<&mut DebugDataWriter>,
 ) -> Result<Selection> {
-    let committed_assets = &options.committed;
-
     // Existing and candidate assets from which to choose
     let mut opt_assets = chain(
         options.existing.iter().cloned(),
@@ -106,7 +100,7 @@ pub fn run_agent(
     let coefficients = calculate_coefficients_for_assets(
         model,
         objective_type,
-        &chain(committed_assets, &opt_assets).cloned().collect_vec(),
+        &opt_assets,
         &prices.market,
         &prices.fallback,
         year,
@@ -114,16 +108,9 @@ pub fn run_agent(
 
     // Iteratively select the best asset until demand is met
     let mut round = 0;
-    let mut selected_assets: Vec<AssetRef> = committed_assets.clone();
+    let mut selected_assets: Vec<AssetRef> = Vec::new();
     let mut unmet_demand = demand.clone();
     let mut previous_solution = ActivityMap::new();
-
-    // Dispatch the committed assets. This must happen even if there is no demand, so that every
-    // selected asset has activities.
-    if !committed_assets.is_empty() {
-        (previous_solution, unmet_demand) =
-            solve_for_assets(model, &selected_assets, commodity, &coefficients, demand)?;
-    }
 
     // Remember whether or not there were asset options to begin with (this will affect error
     // messages, where relevant)
@@ -341,8 +328,8 @@ fn log_on_equal_appraisal_outputs(
 /// Convert the selected assets to the final selection
 ///
 /// Candidate assets are converted to Ready, and at this point we also assign the agent ID to the
-/// asset. The solution from the final round covers exactly the selected assets. Committed and
-/// commissioned assets are unchanged.
+/// asset. The solution from the final round covers exactly the selected assets. Commissioned assets
+/// are unchanged.
 fn finalise_selection(
     selected_assets: Vec<AssetRef>,
     agent: &Agent,

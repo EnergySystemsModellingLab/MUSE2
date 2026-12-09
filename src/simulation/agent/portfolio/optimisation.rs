@@ -12,7 +12,6 @@ use crate::units::{Activity, Capacity};
 use anyhow::{Context, Result};
 use highs::{RowProblem as Problem, Sense};
 use indexmap::IndexMap;
-use itertools::{Itertools, chain};
 use std::collections::HashMap;
 
 use super::constraints::{
@@ -60,31 +59,14 @@ impl CapacityVar {
 ///   unbounded), rounded down to a whole number of tranches if discrete
 /// - for existing assets, their total capacity, including any mothballed capacity (they can be
 ///   reduced, but not increased)
-///
-/// Committed assets have their capacity fixed at their active capacity. Variables are added for
-/// committed assets first, then for selectable assets.
 fn add_capacity_vars(
     problem: &mut Problem,
-    committed: &[AssetRef],
-    selectable: &[AssetRef],
+    assets: &[AssetRef],
     addition_limits: &HashMap<ProcessID, Capacity>,
 ) -> IndexMap<AssetRef, CapacityVar> {
     assert!(problem.num_cols() > 0); // must come after activity variables
     let mut vars = IndexMap::new();
-    for asset in committed {
-        let cost = annual_fixed_cost(asset).value();
-        // For committed assets, only consider non-mothballed (active) capacity
-        let capacity = asset.active_capacity().value();
-        let var = problem.add_column(cost, capacity..=capacity);
-        vars.insert(
-            asset.clone(),
-            CapacityVar {
-                var,
-                tranche_size: None,
-            },
-        );
-    }
-    for asset in selectable {
+    for asset in assets {
         let cost = annual_fixed_cost(asset).value();
         let capacity_var = match asset.capacity() {
             AssetCapacity::Discrete {
@@ -99,8 +81,7 @@ fn add_capacity_vars(
                             .max(0.0)
                     })
                 } else {
-                    // We allow non-committed existing assets to be de-mothballed, so use all
-                    // tranches
+                    // We allow existing assets to be de-mothballed, so use all tranches
                     Some(f64::from(num_tranches))
                 };
                 let var = match max_tranches {
@@ -119,8 +100,7 @@ fn add_capacity_vars(
                         None => problem.add_column(cost, 0.0..),
                     }
                 } else {
-                    // We allow non-committed existing assets to be de-mothballed, so use the whole
-                    // capacity
+                    // We allow existing assets to be de-mothballed, so use the whole capacity
                     let capacity = asset.total_capacity().value();
                     problem.add_column(cost, 0.0..=capacity)
                 };
@@ -196,13 +176,11 @@ fn add_constraints(
 
 /// Performs optimisation for the given assets, given the prices and demand.
 ///
-/// Committed assets have fixed capacity, whereas the capacities of `selectable` assets are chosen
-/// by the optimisation.
+/// The capacities of the assets are chosen by the optimisation.
 #[allow(clippy::too_many_arguments)]
 pub fn perform_optimisation(
     model: &Model,
-    committed: &[AssetRef],
-    selectable: &[AssetRef],
+    assets: &[AssetRef],
     commodity: &Commodity,
     prices: &Prices,
     year: u32,
@@ -211,12 +189,10 @@ pub fn perform_optimisation(
     demand: &DemandMap,
 ) -> Result<ResultsMap> {
     // Create problem
-    let assets = chain(committed, selectable).cloned().collect_vec();
-    let assets = &assets;
     let mut problem = Problem::default();
     let activity_vars =
         add_activity_vars(&mut problem, assets, &model.time_slice_info, prices, year);
-    let capacity_vars = add_capacity_vars(&mut problem, committed, selectable, addition_limits); // must come after activity vars
+    let capacity_vars = add_capacity_vars(&mut problem, assets, addition_limits); // must come after activity vars
 
     // Add constraints
     add_constraints(

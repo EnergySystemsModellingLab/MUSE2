@@ -133,8 +133,6 @@ impl Selection {
 /// with the capacity limits which apply to them
 #[derive(Default)]
 pub struct AssetOptions {
-    /// Assets with fixed capacity: they are dispatched but cannot be expanded, reduced or mothballed
-    pub committed: Vec<AssetRef>,
     /// Existing assets which may be retained in full, in part or not at all
     pub existing: Vec<AssetRef>,
     /// Processes from which the algorithm may create candidate assets

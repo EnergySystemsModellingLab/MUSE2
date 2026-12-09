@@ -19,7 +19,7 @@ pub mod dispatch;
 use dispatch::DispatchRun;
 pub mod agent;
 pub mod orchestration;
-use orchestration::{AgentRunMode, collect_preset_demands_for_year, run_agents_for_year};
+use orchestration::{collect_preset_demands_for_year, run_agents_for_year};
 pub mod market;
 pub mod prices;
 pub use prices::PriceMap;
@@ -60,60 +60,19 @@ pub fn run(model: &Model, output_path: &Path, debug_model: bool) -> Result<()> {
     let mut writer = DataWriter::create(output_path, &model.model_path, debug_model)?;
     let mut user_assets = model.user_assets.clone();
     let mut asset_pool = AssetPool::new(); // active assets
+    let base_year = model.parameters.milestone_years[0];
+
+    // Candidates for the year being solved. These are updated at the end of each year to be those
+    // for the next one.
+    let mut candidates = candidate_assets_for_next_year(
+        &model.processes,
+        Some(base_year),
+        model.parameters.candidate_asset_capacity,
+    );
+    let mut prices = Prices::default();
 
     // Iterate over milestone years
     let mut year_iter = model.iter_years().peekable();
-    let year = year_iter.next().unwrap(); // Unwrap is safe: model must contain at least one milestone year
-
-    info!("Milestone year: {year}");
-
-    // Commission assets for base year
-    let new_assets = asset_pool.commission_new(year, &mut user_assets);
-
-    // Write assets to file
-    writer.write_assets(new_assets)?;
-    writer.write_asset_capacities(year, &asset_pool)?;
-
-    // Gather candidates for the next year, if any
-    let next_year = year_iter.peek().copied();
-    let mut candidates = candidate_assets_for_next_year(
-        &model.processes,
-        next_year,
-        model.parameters.candidate_asset_capacity,
-    );
-
-    // Run a full-system dispatch to get seed prices for the base year. These are only used to seed
-    // the agent dispatch below and are not written to file.
-    info!("Running base year dispatch optimisation...");
-    let seed_prices = run_dispatch_for_year(model, &asset_pool, year, &mut writer)?;
-
-    // Agents dispatch the committed assets to get flows and prices for the base year
-    info!("Running agent dispatch...");
-    writer.set_debug_context("base year agent dispatch".to_string());
-    let base_year_selection = run_agents_for_year(
-        model,
-        year,
-        &asset_pool,
-        AgentRunMode::Dispatch,
-        &seed_prices,
-        &mut writer,
-    )
-    .context("Agent dispatch failed")?;
-    writer.clear_debug_context();
-
-    // Calculate prices
-    let mut prices = calculate_prices(
-        model,
-        &base_year_selection.activity,
-        &candidates,
-        &Prices::default(),
-        year,
-    )?;
-
-    // Write base year flows and prices to file
-    writer.write_flows(year, &base_year_selection.flow_map())?;
-    writer.write_prices(year, &prices.market)?;
-
     while let Some(year) = year_iter.next() {
         info!("Milestone year: {year}");
 
@@ -122,6 +81,13 @@ pub fn run(model: &Model, output_path: &Path, debug_model: bool) -> Result<()> {
 
         // Commission user-defined assets for this year
         let mut new_assets = asset_pool.commission_new(year, &mut user_assets).to_vec();
+
+        // Run a full-system dispatch to get seed prices for the base year. These are only used as
+        // the starting prices for agents and are not written to file.
+        if year == base_year {
+            info!("Running base year dispatch optimisation...");
+            prices = run_dispatch_for_year(model, &asset_pool, year, &mut writer)?;
+        }
 
         // Take all the active assets as a list of existing assets
         let existing_assets = asset_pool.take();
@@ -134,15 +100,9 @@ pub fn run(model: &Model, output_path: &Path, debug_model: bool) -> Result<()> {
 
             // Perform agent investment
             info!("Running agent investment...");
-            let selection = run_agents_for_year(
-                model,
-                year,
-                &existing_assets,
-                AgentRunMode::Invest,
-                &prices,
-                &mut writer,
-            )
-            .context("Agent investment failed")?;
+            let selection =
+                run_agents_for_year(model, year, &existing_assets, &prices, &mut writer)
+                    .context("Agent investment failed")?;
 
             // Calculate prices
             let new_prices =
