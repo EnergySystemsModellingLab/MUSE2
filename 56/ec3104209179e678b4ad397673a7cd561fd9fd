@@ -1,0 +1,58 @@
+src/simulation/agent/population/optimisation.rs
+  s_61bc657dd51256::t_135ed7a2d63f28 76
+src/simulation/agent/portfolio/optimisation.rs
+  s_61bc657dd51256::t_f8b87b0c797293 84
+  s_61bc657dd51256::t_3c21d26310844b 179,183,195
+  s_61bc657dd51256::t_214789b25290df 103
+  s_61bc657dd51256::t_37f6d130f25d4e 64,69
+src/simulation/orchestration.rs
+  s_61bc657dd51256::t_1a7516303a046f 193-194
+  s_61bc657dd51256::t_70c831735e28fe 165
+  s_61bc657dd51256::t_0889f7a22c91bc 359-362,372-373,380,383-385,387-389,392-400,429-430
+  s_61bc657dd51256::t_0850a33cea02e8 390-391
+  s_61bc657dd51256::t_643750115277e6 629
+src/simulation.rs
+  s_61bc657dd51256::t_c522efeaca6689 22
+  s_61bc657dd51256::t_87a2043d2b793d 65-66,69
+  s_61bc657dd51256::t_81cad535fa83c5 91
+  s_61bc657dd51256::t_fbf3f2adde0ae5 88-90
+src/simulation/agent/portfolio.rs
+  s_61bc657dd51256::t_9dde4b0d55310a 59
+  s_61bc657dd51256::t_4334c0397eb22e 69
+  s_61bc657dd51256::t_41a1e7136ec4f0 82
+  s_61bc657dd51256::t_e2bf6851e0ad27 115-116
+  s_61bc657dd51256::t_590c4eeb9456bc 171-174,184,190
+  s_61bc657dd51256::t_4234e73a651d4e 212,216-217,220-223,234-235
+  s_61bc657dd51256::t_b21d4784a683fe 28-29,38,45-46
+src/simulation/agent/competitive.rs
+  s_61bc657dd51256::t_429d8d672f86ff 111
+  s_61bc657dd51256::t_0c27194fe0c498 50
+  s_61bc657dd51256::t_382e518eb4a145 40-41
+  s_61bc657dd51256::t_bcb19bd3d2a053 57-58
+  s_61bc657dd51256::t_58cdfeece3a87c 103
+  s_61bc657dd51256::t_43333546a2540d 331-332
+src/simulation/agent/population.rs
+  s_61bc657dd51256::t_2c710de392bd81 34,43
+  s_61bc657dd51256::t_7c7bc44da40f2d 109,115,120-121,138-139,141-142,144,147-148,152,154-161,164-165,167
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "56ec3104209179e678b4ad397673a7cd561fd9fd",
+  "prompts": {},
+  "humans": {
+    "h_e76403a1cd4bf1": {
+      "author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    }
+  },
+  "sessions": {
+    "s_61bc657dd51256": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "00e41a70-3dbd-47c2-a3d1-cc70b1bd94f3",
+        "model": "unknown"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    }
+  }
+}
