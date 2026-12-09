@@ -134,6 +134,30 @@ fn get_all_patches() -> PatchMap {
                 None,
             ),
         ),
+        // The simple example with two electricity agents
+        (
+            "simple_two_agents",
+            PatchInfo::new(
+                "simple",
+                vec![
+                    FilePatch::new("agents.csv")
+                        .with_addition("A1_ELC,Electricity generators,all,single,,portfolio"),
+                    FilePatch::new("agent_objectives.csv").with_addition("A1_ELC,all,lcox,,"),
+                    FilePatch::new("agent_commodity_portions.csv")
+                        .with_deletion("A0_ELC,ELCTRI,all,1")
+                        .with_addition("A0_ELC,ELCTRI,all,0.7")
+                        .with_addition("A1_ELC,ELCTRI,all,0.3"),
+                    FilePatch::new("assets.csv")
+                        .with_deletion("WNDFRM,GBR,A0_ELC,3.964844,2020")
+                        .with_deletion("GASCGT,GBR,A0_ELC,2.43,2020")
+                        .with_addition("WNDFRM,GBR,A0_ELC,2.7753908,2020")
+                        .with_addition("WNDFRM,GBR,A1_ELC,1.1894532,2020")
+                        .with_addition("GASCGT,GBR,A0_ELC,1.701,2020")
+                        .with_addition("GASCGT,GBR,A1_ELC,0.729,2020"),
+                ],
+                None,
+            ),
+        ),
     ]
     .into_iter()
     .collect()
