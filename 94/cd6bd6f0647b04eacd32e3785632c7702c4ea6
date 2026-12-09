@@ -1,0 +1,20 @@
+tests/data/simple_two_agents/asset_capacities.csv
+  h_e76403a1cd4bf1 2-4,8-12,18-28
+tests/data/simple_two_agents/assets.csv
+  h_e76403a1cd4bf1 11-15
+tests/data/simple_two_agents/commodity_flows.csv
+  h_e76403a1cd4bf1 2-33,210-221,260-261,264-265,290-337,370-417,546-581,594-665,674-825,838-961,970-1041
+tests/data/simple_two_agents/commodity_prices.csv
+  h_e76403a1cd4bf1 2-33,35-37,40,48,50-97,99-101,104,112,114-177
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "94cd6bd6f0647b04eacd32e3785632c7702c4ea6",
+  "prompts": {},
+  "humans": {
+    "h_e76403a1cd4bf1": {
+      "author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    }
+  }
+}
