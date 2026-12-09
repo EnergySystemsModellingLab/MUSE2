@@ -1,0 +1,28 @@
+docs/model/dispatch_optimisation.md
+  s_b78be7de8385fb::t_db53dcb6c92cf4 112-144
+  s_b78be7de8385fb::t_2df4cc9ae5bc60 330-331
+docs/release_notes/upcoming.md
+  s_b78be7de8385fb::t_ea06b336383c0f 49
+  s_b78be7de8385fb::t_059d4d2c190763 41-43
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "6ef1119efc59f7861fb989a2288b19a123c4c906",
+  "prompts": {},
+  "humans": {
+    "h_e76403a1cd4bf1": {
+      "author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    }
+  },
+  "sessions": {
+    "s_b78be7de8385fb": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "18f89f7d-7684-4eb7-b605-7b776a539656",
+        "model": "unknown"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    }
+  }
+}
