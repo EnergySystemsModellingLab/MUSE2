@@ -109,6 +109,39 @@ the optimisation model imposes:
   \\mathrm{Utilisation}\_{x,t} = \\mathrm{Utilisation}\_{y,t}
 \\]
 
+### Agent Share Constraints
+
+When more than one agent is responsible for a market, the dispatch model constrains each agent's
+production to respect its share of that market (see
+[`agent_commodity_portions.csv`][agent-commodity-portions-csv]). These constraints apply to
+commodities \\( c \in \mathbf{C}^{\mathrm{SVD}} \cup \mathbf{C}^{\mathrm{SED}} \\), and are only
+added for markets \\( (c, r) \\) with two or more responsible agents.
+
+Let \\( \mathbf{G}\_{c,r} \\) be the set of agents responsible for commodity \\( c \\) in region
+\\( r \\), and \\( p\_{g,c,r} \\) the portion of demand for which agent \\( g \\) is responsible.
+For each agent \\( g \in \mathbf{G}\_{c,r} \\) and time slice selection \\( s \\) at the commodity's
+temporal resolution (`time_slice_level`), an auxiliary variable
+\\( \mathrm{Out}\_{g,c,r,s} \ge 0 \\) represents the total production of \\( c \\) by the assets
+owned by the agent:
+
+\\[
+  \mathrm{Out}\_{g,c,r,s} = \sum\_{a \in \mathbf{A}\_{r,g}^{\mathrm{out}}}
+  f\_{\mathrm{coeff},a,c} \cdot \sum\_{t \in s} \mathrm{Activity}\_{a,t}
+\\]
+
+where \\( \mathbf{A}\_{r,g}^{\mathrm{out}} \\) contains the assets in region \\( r \\) owned by agent
+\\( g \\) that have an output flow of commodity \\( c \\). Taking the first agent in
+\\( \mathbf{G}\_{c,r} \\) as a reference agent (\\( \mathrm{ref} \\)), the output of every other
+agent \\( g \\) is then constrained relative to it:
+
+\\[
+  p\_{\mathrm{ref},c,r} \cdot \mathrm{Out}\_{g,c,r,s} =
+  p\_{g,c,r} \cdot \mathrm{Out}\_{\mathrm{ref},c,r,s}
+\\]
+
+For example, if there are two agents with portions of 1/3 and 2/3, the output of the second agent
+is constrained to be twice that of the first in every time slice selection.
+
 ### Commodity Balance Constraints
 
 For each balanced commodity \\( c \in \mathbf{C}^{\mathrm{SED}} \cup \mathbf{C}^{\mathrm{SVD}} \\)
@@ -294,3 +327,5 @@ caused by one or more constraints defined in `commodity_constraints.csv`.
 If the rerun remains infeasible, commodity constraints are not identified as the cause. Since
 commodity constraints are an experimental feature, this diagnosis should be treated as indicative
 rather than definitive.
+
+[agent-commodity-portions-csv]: ../file_formats/input_files.md#agent_commodity_portionscsv
