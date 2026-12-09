@@ -31,8 +31,7 @@ use std::sync::Arc;
 
 /// Run the population algorithm for an agent to meet its share of demand for a commodity.
 ///
-/// Committed assets are merit-ordered first and selected unchanged, up to their active capacity.
-/// Existing assets and candidates are then merit-ordered together to meet any remaining demand.
+/// Existing assets and candidates are merit-ordered together to meet demand.
 ///
 /// # Arguments
 ///
@@ -41,8 +40,7 @@ use std::sync::Arc;
 /// * `commodity` - The commodity for which demand must be met
 /// * `region_id` - The region
 /// * `demand` - The agent's share of demand for the commodity in the region
-/// * `options` - Committed assets, existing assets, processes and capacity limits available to the
-///   agent
+/// * `options` - Existing assets, processes and capacity limits available to the agent
 /// * `prices` - Market prices used to calculate input costs
 /// * `year` - Current milestone year
 /// * `debug_writer` - Optional debug writer
@@ -72,7 +70,6 @@ pub fn run_agent(
 
     select_best_assets(
         model,
-        &options.committed,
         &opt_assets,
         options.addition_limits.clone(),
         options.total_limits.clone(),
@@ -109,24 +106,22 @@ pub fn get_candidate_assets<'a>(
     })
 }
 
-/// Select committed assets first, then existing and candidate assets in merit order.
+/// Select existing and candidate assets in merit order.
 ///
 /// Every option is appraised once against the original demand profile. Since a feasible appraisal
 /// reproduces that profile exactly, selecting a fraction of its capacity supplies the same fraction
 /// of every demand selection; the remaining demand therefore retains the original shape.
 ///
-/// Committed assets are ordered by metric among themselves and used up to active capacity. Then
-/// existing assets and candidates compete together. Candidate additions are bounded by addition
+/// Existing assets and candidates compete together. Candidate additions are bounded by addition
 /// and total limits; existing retention is bounded by the asset's capacity and total limits.
 ///
 /// # Returns
 ///
-/// The committed assets and the assets needed to meet demand, along with their selected activities.
-/// Returns an error if the available profiles and limits cannot meet demand.
+/// The assets needed to meet demand, along with their selected activities. Returns an error if the
+/// available profiles and limits cannot meet demand.
 #[allow(clippy::too_many_arguments)]
 pub fn select_best_assets(
     model: &Model,
-    committed_assets: &[AssetRef],
     opt_assets: &[AssetRef],
     agent_addition_limits: HashMap<ProcessID, Capacity>,
     agent_total_limits: HashMap<ProcessID, Capacity>,
@@ -140,60 +135,36 @@ pub fn select_best_assets(
 ) -> Result<Selection> {
     let tolerance = model.parameters.remaining_demand_absolute_tolerance;
     let mut remaining_demand = demand.clone();
-    let mut selected = committed_assets
-        .iter()
-        .map(|asset| (asset.clone(), asset.clone()))
-        .collect::<Vec<_>>();
-    let mut activities = zero_activities(model, committed_assets);
+    let mut selected = Vec::new();
+    let mut activities = ActivityMap::new();
 
-    // With no material demand, committed assets are still returned unchanged; there is no profile
-    // to appraise and no existing asset or candidate needs to be retained or built.
+    // With no material demand, there is no profile to appraise and no existing asset or candidate
+    // needs to be retained or built.
     if !is_any_remaining_demand(&remaining_demand, tolerance) {
-        return Ok(Selection::from_optimisation(selected, &activities));
+        return Ok(Selection::default());
     }
 
-    // Appraise each option against the same full profile exactly once. Committed costs are sunk,
-    // while candidates include annualised capital costs.
-    let mut committed_appraisals = appraise_assets(
-        model,
-        committed_assets,
-        commodity,
-        &prices.market,
-        demand,
-        year,
-    )?;
+    // Appraise each option against the same full profile exactly once. Candidates include
+    // annualised capital costs.
     let mut option_appraisals =
         appraise_assets(model, opt_assets, commodity, &prices.market, demand, year)?;
     if let Some(writer) = debug_writer {
-        // Write the complete appraisal sets once rather than repeating them after each selection.
+        // Write the complete appraisal set once rather than repeating it after each selection.
         let run_description = format!("{} {} {}", commodity.id, region_id, agent.id);
-        for appraisals in [&committed_appraisals, &option_appraisals] {
-            write_debug_info(
-                writer,
-                year,
-                &run_description,
-                appraisals,
-                demand,
-                commodity.time_slice_level,
-            )?;
-        }
+        write_debug_info(
+            writer,
+            year,
+            &run_description,
+            &option_appraisals,
+            demand,
+            commodity.time_slice_level,
+        )?;
     }
 
-    for appraisals in [&mut committed_appraisals, &mut option_appraisals] {
-        sort_appraisal_outputs(appraisals);
-        log_on_equal_appraisal_outputs(appraisals, &agent.id, &commodity.id, region_id);
-    }
+    sort_appraisal_outputs(&mut option_appraisals);
+    log_on_equal_appraisal_outputs(&option_appraisals, &agent.id, &commodity.id, region_id);
 
-    select_committed_assets(
-        &committed_appraisals,
-        demand,
-        tolerance,
-        &mut remaining_demand,
-        &mut activities,
-    );
-
-    // Candidates and existing assets now compete by the same cost metric. Limits are applied to
-    // selected capacity, not to the full-demand capacity used for appraisal.
+    // Limits are applied to selected capacity, not to the full-demand capacity used for appraisal.
     let mut addition_limits = agent_addition_limits;
     let mut total_limits = agent_total_limits;
     for appraisal in option_appraisals {
@@ -257,54 +228,6 @@ pub fn select_best_assets(
     }
 
     Ok(Selection::from_optimisation(selected, &activities))
-}
-
-/// Select merit-ordered committed assets.
-///
-/// Their installed capacity is fixed, but their activity is scaled to the portion of the full
-/// demand profile they can cover.
-fn select_committed_assets(
-    appraisals: &[AppraisalOutput],
-    demand: &DemandMap,
-    tolerance: Flow,
-    remaining_demand: &mut DemandMap,
-    activities: &mut ActivityMap,
-) {
-    for appraisal in appraisals {
-        if !is_any_remaining_demand(remaining_demand, tolerance) {
-            break;
-        }
-        let selected_capacity = (appraisal.capacity
-            * remaining_demand_fraction(demand, remaining_demand))
-        .min(appraisal.asset.active_capacity());
-        apply_appraisal(
-            appraisal,
-            selected_capacity,
-            demand,
-            remaining_demand,
-            activities,
-        );
-        debug!(
-            "Selected committed asset '{}' (capacity used: {selected_capacity})",
-            appraisal.asset.process_id()
-        );
-    }
-}
-
-/// Create an activity map giving every committed asset zero activity in every time slice.
-///
-/// Committed assets remain selected even when they are not dispatched, so the returned selection
-/// must contain a complete activity map.
-fn zero_activities(model: &Model, committed_assets: &[AssetRef]) -> ActivityMap {
-    committed_assets
-        .iter()
-        .flat_map(|asset| {
-            model
-                .time_slice_info
-                .iter_ids()
-                .map(|time_slice| ((asset.clone(), time_slice.clone()), Activity(0.0)))
-        })
-        .collect()
 }
 
 /// The largest capacity of `asset` that can be selected without exceeding `requested`, the asset's
@@ -518,7 +441,7 @@ mod tests {
     fn run_agent_supplies_the_full_demand_profile() {
         let model_dir = build_patched_simple_tempdir(Vec::new());
         let model = load_model(model_dir.path()).unwrap();
-        let year = model.parameters.milestone_years[0];
+        let year = model.base_year();
         let agent = &model.agents[&AgentID::from("A0_RES")];
         let commodity = &model.commodities[&CommodityID::from("RSHEAT")];
         let region_id = RegionID::from("GBR");

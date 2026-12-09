@@ -73,7 +73,7 @@ pub fn perform_optimisation(
         market_prices,
         year,
     );
-    // Capacity is free during appraisal; candidate, committed and retention limits are selection
+    // Capacity is free during appraisal; candidate and retention limits are selection
     // constraints, not profile-feasibility constraints.
     let capacity_var = problem.add_column(annual_fixed_cost(asset).value(), 0.0..);
 

@@ -21,15 +21,6 @@ use itertools::Itertools;
 use log::debug;
 use std::collections::HashMap;
 
-/// How agents are run for a milestone year
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum AgentRunMode {
-    /// Agents dispatch their existing assets as committed assets, without investment options
-    Dispatch,
-    /// Agents choose which existing assets to retain and which candidates to invest in
-    Invest,
-}
-
 /// Runs agents for a given market set, and passes through the shared context needed by
 /// single-market, cycle, or layered runs.
 ///
@@ -38,7 +29,6 @@ pub enum AgentRunMode {
 /// * `market_set` – Market set to run.
 /// * `model` – Simulation model supplying parameters, processes, and dispatch.
 /// * `year` – Planning year being solved.
-/// * `mode` – Whether agents dispatch committed assets or make investment decisions.
 /// * `demand` – Net demand profiles available to all markets before selection.
 /// * `assets` – Assets available to agents in this market.
 /// * `prices` – Commodity price assumptions to use when valuing investments.
@@ -52,7 +42,6 @@ pub fn run_agents_for_market_set(
     market_set: &MarketSet,
     model: &Model,
     year: u32,
-    mode: AgentRunMode,
     demand: &AllDemandMap,
     assets: &[AssetRef],
     prices: &Prices,
@@ -64,7 +53,6 @@ pub fn run_agents_for_market_set(
             commodity_id,
             region_id,
             year,
-            mode,
             demand,
             assets,
             prices,
@@ -87,7 +75,6 @@ pub fn run_agents_for_market_set(
                 markets,
                 feedback_processes,
                 year,
-                mode,
                 demand,
                 assets,
                 prices,
@@ -110,7 +97,6 @@ pub fn run_agents_for_market_set(
                     investment_set,
                     model,
                     year,
-                    mode,
                     demand,
                     assets,
                     prices,
@@ -134,7 +120,6 @@ pub fn run_agents_for_single_market(
     commodity_id: &CommodityID,
     region_id: &RegionID,
     year: u32,
-    mode: AgentRunMode,
     demand: &AllDemandMap,
     assets: &[AssetRef],
     prices: &Prices,
@@ -172,12 +157,12 @@ pub fn run_agents_for_single_market(
             .collect();
 
         let options = collect_asset_options(
-            mode,
             agent,
             agent_assets,
             region_id,
             commodity_id,
             year,
+            year == model.base_year(),
             excluded_processes,
         );
 
@@ -205,16 +190,14 @@ pub fn run_agents_for_single_market(
 /// `feedback_processes` identifies process-region pairs that produce a cycle market and consume a
 /// market earlier in the investment order. Assets and activities for these pairs are retained from
 /// the first pass, then the remaining assets are selected in a second pass that excludes those
-/// processes. In `Dispatch` mode, capacities remain fixed in both passes. After each market, the
-/// flows of the selected assets are estimated using `flow_estimator` and used to update demand for
-/// subsequent markets.
+/// processes. After each market, the flows of the selected assets are estimated using
+/// `flow_estimator` and used to update demand for subsequent markets.
 #[allow(clippy::too_many_arguments, clippy::too_many_lines)]
 pub fn run_agents_for_cycle(
     model: &Model,
     markets: &[(CommodityID, RegionID)],
     feedback_processes: &IndexSet<(ProcessID, RegionID)>,
     year: u32,
-    mode: AgentRunMode,
     demand: &AllDemandMap,
     assets: &[AssetRef],
     prices: &Prices,
@@ -238,7 +221,6 @@ pub fn run_agents_for_cycle(
             &commodity_id,
             &region_id,
             year,
-            mode,
             &net_demand,
             assets,
             prices,
@@ -295,7 +277,6 @@ pub fn run_agents_for_cycle(
             &commodity_id,
             &region_id,
             year,
-            mode,
             &net_demand,
             assets,
             prices,
@@ -375,50 +356,48 @@ where
 
 /// Builds the assets, processes and capacity limits available to an agent for a given market.
 ///
-/// In `Dispatch` mode, all of the agent's assets are committed and there are no candidate processes
-/// or limits. In `Invest` mode, the agent's assets and search-space processes are available for
-/// selection (excluding any processes in `excluded_processes`), along with the addition and total
-/// capacity limits defined for the agent.
+/// In the base year, only the agent's existing assets are available for selection: there are no
+/// candidate processes or capacity limits, so agents cannot invest. In other years, the agent's
+/// assets and search-space processes are available for selection (excluding any processes in
+/// `excluded_processes`), along with the addition and total capacity limits defined for the agent.
 ///
 /// # Arguments
 ///
-/// * `mode` – Whether agents dispatch committed assets or make investment decisions.
 /// * `agent` – Agent for which options are collected.
 /// * `agent_assets` – Assets owned by the agent which are relevant to this market, already
 ///   excluding any whose process is in `excluded_processes`.
 /// * `region_id` – Region of the market.
 /// * `commodity_id` – Commodity of the market.
 /// * `year` – Milestone year being solved.
-/// * `excluded_processes` – Processes which must not be selected in `Invest` mode.
+/// * `is_base_year` – Whether `year` is the base year.
+/// * `excluded_processes` – Processes which must not be selected.
 fn collect_asset_options(
-    mode: AgentRunMode,
     agent: &Agent,
     agent_assets: Vec<AssetRef>,
     region_id: &RegionID,
     commodity_id: &CommodityID,
     year: u32,
+    is_base_year: bool,
     excluded_processes: &IndexSet<ProcessID>,
 ) -> AssetOptions {
-    match mode {
-        AgentRunMode::Dispatch => AssetOptions {
-            committed: agent_assets,
+    if is_base_year {
+        return AssetOptions {
+            existing: agent_assets,
             ..AssetOptions::default()
-        },
-        AgentRunMode::Invest => {
-            let (addition_limits, total_limits) =
-                collect_agent_limits(agent, region_id, commodity_id, year);
-            AssetOptions {
-                existing: agent_assets,
-                processes: agent
-                    .iter_search_space(region_id, commodity_id, year)
-                    .filter(|process| !excluded_processes.contains(&process.id))
-                    .cloned()
-                    .collect(),
-                addition_limits,
-                total_limits,
-                ..AssetOptions::default()
-            }
-        }
+        };
+    }
+
+    let (addition_limits, total_limits) =
+        collect_agent_limits(agent, region_id, commodity_id, year);
+    AssetOptions {
+        existing: agent_assets,
+        processes: agent
+            .iter_search_space(region_id, commodity_id, year)
+            .filter(|process| !excluded_processes.contains(&process.id))
+            .cloned()
+            .collect(),
+        addition_limits,
+        total_limits,
     }
 }
 
@@ -447,15 +426,16 @@ pub fn collect_agent_limits(
     (addition_limits, total_limits)
 }
 
-/// Run agents for a milestone year, either dispatching committed assets or choosing investments.
+/// Run agents for a milestone year, choosing which existing assets to retain and (except in the
+/// base year) which candidates to invest in.
 ///
 /// # Arguments
 ///
 /// * `model` - The model
 /// * `year` - Milestone year being processed
-/// * `assets` - The asset pool (commissioned and otherwise)
-/// * `mode` - Whether agents dispatch committed assets or make investment decisions
-/// * `prices` - Commodity prices calculated in the previous full system dispatch
+/// * `assets` - The existing assets which may be retained
+/// * `prices` - Commodity prices from the previous ironing-out iteration (or, for the first
+///   iteration in the base year, from the seed dispatch)
 /// * `writer` - Data writer
 ///
 /// # Returns
@@ -467,7 +447,6 @@ pub fn run_agents_for_year(
     model: &Model,
     year: u32,
     assets: &[AssetRef],
-    mode: AgentRunMode,
     prices: &Prices,
     writer: &mut DataWriter,
 ) -> Result<Selection> {
@@ -475,7 +454,7 @@ pub fn run_agents_for_year(
     let mut net_demand = collect_preset_demands_for_year(&model.commodities, year);
 
     // Keep track of all the assets selected
-    // This includes Commissioned assets that are selected for retention, and new Ready assets
+    // This includes existing assets that are selected for retention, and new candidate assets
     let mut all_selected = Selection::default();
 
     let investment_order = &model.investment_order[&year];
@@ -491,7 +470,6 @@ pub fn run_agents_for_year(
             market_set,
             model,
             year,
-            mode,
             &net_demand,
             assets,
             prices,
@@ -588,7 +566,8 @@ mod tests {
     use crate::agent::{
         Agent, AgentCommodityPortionsMap, AgentObjectiveMap, AgentType, DecisionRule,
     };
-    use crate::fixture::{process, region_id};
+    use crate::asset::Asset;
+    use crate::fixture::{asset, process, region_id};
     use crate::process::{Process, ProcessInvestmentConstraint};
     use crate::region::RegionID;
     use crate::units::Capacity;
@@ -644,12 +623,12 @@ mod tests {
         assert_eq!(total_limits.get(&process_id), Some(&Capacity(100.0)));
 
         let options = collect_asset_options(
-            AgentRunMode::Invest,
             &agent,
             Vec::new(),
             &region_id,
             &commodity_id,
             2015,
+            false,
             &IndexSet::new(),
         );
         assert_eq!(options.addition_limits, addition_limits);
@@ -663,6 +642,45 @@ mod tests {
             collect_agent_limits(&other_agent, &region_id, &commodity_id, 2015);
         assert_eq!(addition_limits.get(&process_id), Some(&Capacity(20.0)));
         assert_eq!(total_limits.get(&process_id), Some(&Capacity(200.0)));
+    }
+
+    #[rstest]
+    #[case::base_year(true)]
+    #[case::later_year(false)]
+    fn collect_asset_options_only_offers_investment_after_base_year(
+        #[case] is_base_year: bool,
+        mut process: Process,
+        asset: Asset,
+        region_id: RegionID,
+    ) {
+        process.investment_constraints.insert(
+            ("agent1".into(), region_id.clone(), 2015),
+            Arc::new(ProcessInvestmentConstraint {
+                addition_limit: Some(Capacity(10.0)),
+                total_capacity_limit: Some(Capacity(100.0)),
+            }),
+        );
+        let commodity_id = "commodity".into();
+        let agent = agent_with_process(process, &region_id, &commodity_id);
+        let existing = AssetRef::from(asset);
+
+        let options = collect_asset_options(
+            &agent,
+            vec![existing.clone()],
+            &region_id,
+            &commodity_id,
+            2015,
+            is_base_year,
+            &IndexSet::new(),
+        );
+
+        // Existing assets are always available
+        assert_eq!(options.existing, [existing]);
+
+        // Candidate processes and limits are only available after the base year
+        assert_eq!(options.processes.len(), usize::from(!is_base_year));
+        assert_eq!(options.addition_limits.len(), usize::from(!is_base_year));
+        assert_eq!(options.total_limits.len(), usize::from(!is_base_year));
     }
 
     #[rstest]

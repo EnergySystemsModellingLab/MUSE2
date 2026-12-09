@@ -206,7 +206,6 @@ fn criterion_benchmark(c: &mut Criterion) {
             let (addition_limits, total_limits) =
                 collect_agent_limits(&agent, region_id, &commodity.id, YEAR);
             let options = AssetOptions {
-                committed: Vec::new(),
                 existing: existing_assets
                     .iter()
                     .filter_agent(&agent.id)

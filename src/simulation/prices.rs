@@ -491,8 +491,8 @@ impl PriceMap {
     /// set.
     ///
     /// This method calculates time slice-weighted average prices for each commodity-region pair
-    /// and compares them. Both objects must have exactly the same set of commodity-region pairs,
-    /// otherwise it will panic.
+    /// and compares them. If the two objects do not have the same set of commodity-region pairs
+    /// (e.g. because a market is no longer priced), they are not considered to be within tolerance.
     ///
     /// Additionally, this method assumes that all time slices are present for each commodity-region
     /// pair, and that all time slice lengths sum to 1. This is not checked by this method.
@@ -505,8 +505,14 @@ impl PriceMap {
         let self_averages = self.time_slice_weighted_averages(time_slice_info);
         let other_averages = other.time_slice_weighted_averages(time_slice_info);
 
+        if self_averages.len() != other_averages.len() {
+            return false;
+        }
+
         for (key, &price) in &self_averages {
-            let other_price = other_averages[key];
+            let Some(&other_price) = other_averages.get(key) else {
+                return false;
+            };
             let abs_diff = (price - other_price).abs();
 
             // Special case: last price was zero
@@ -1429,6 +1435,34 @@ mod tests {
             prices1.within_tolerance_weighted(&prices2, tolerance, &time_slice_info),
             expected
         );
+    }
+
+    #[rstest]
+    #[case::missing_from_other(true, false)]
+    #[case::missing_from_self(false, true)]
+    fn within_tolerance_mismatched_markets(
+        #[case] self_has_extra: bool,
+        #[case] other_has_extra: bool,
+        time_slice_info: TimeSliceInfo,
+        time_slice: TimeSliceID,
+    ) {
+        let region = RegionID::new("test_region");
+        let shared = CommodityID::new("shared");
+        let extra = CommodityID::new("extra");
+
+        let mut prices1 = PriceMap::default();
+        let mut prices2 = PriceMap::default();
+        prices1.insert(&shared, &region, &time_slice, MoneyPerFlow(1.0));
+        prices2.insert(&shared, &region, &time_slice, MoneyPerFlow(1.0));
+        if self_has_extra {
+            prices1.insert(&extra, &region, &time_slice, MoneyPerFlow(1.0));
+        }
+        if other_has_extra {
+            prices2.insert(&extra, &region, &time_slice, MoneyPerFlow(1.0));
+        }
+
+        // Must not panic, and a market that appears or disappears means prices have not converged
+        assert!(!prices1.within_tolerance_weighted(&prices2, Dimensionless(0.1), &time_slice_info));
     }
 
     #[rstest]

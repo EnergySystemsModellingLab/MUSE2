@@ -25,9 +25,8 @@ use output::write_debug_info;
 /// Run the portfolio algorithm for an agent to meet its share of demand for a commodity in a
 /// region.
 ///
-/// Committed assets (with fixed capacity), existing assets of the agent which produce the commodity
-/// and one candidate for each available process are considered together in a single optimisation.
-/// Committed assets are always returned unchanged.
+/// Existing assets of the agent which produce the commodity and one candidate for each available
+/// process are considered together in a single optimisation.
 ///
 /// # Arguments
 ///
@@ -36,17 +35,15 @@ use output::write_debug_info;
 /// * `commodity` - The commodity for which demand must be met
 /// * `region_id` - The region
 /// * `demand` - The agent's share of demand for the commodity in the region
-/// * `options` - Committed assets, existing assets, processes and capacity limits available to the
-///   agent
-/// * `prices` - Commodity prices from the previous full system dispatch
+/// * `options` - Existing assets, processes and capacity limits available to the agent
+/// * `prices` - Commodity prices from the previous ironing-out iteration or seed dispatch
 /// * `year` - Current milestone year
 /// * `debug_writer` - Optional debug writer
 ///
 /// # Returns
 ///
-/// The assets selected (including committed assets and retained commissioned assets) along with
-/// their activities from the optimisation, or an error. An error is also returned if demand cannot
-/// be met.
+/// The assets selected (including retained commissioned assets) along with their activities from
+/// the optimisation, or an error. An error is also returned if demand cannot be met.
 #[allow(clippy::too_many_arguments)]
 pub fn run_agent(
     model: &Model,
@@ -59,8 +56,7 @@ pub fn run_agent(
     year: u32,
     writer: Option<&mut DebugDataWriter>,
 ) -> Result<Selection> {
-    // Assets whose capacity is chosen by the optimisation
-    let selectable = chain!(
+    let assets = chain!(
         options.existing.iter().cloned(),
         get_candidate_assets(&options.processes, region_id, year),
     )
@@ -70,7 +66,7 @@ pub fn run_agent(
     let commodity_id = &commodity.id;
 
     // With no assets there is nothing to optimise (the LP would be empty)
-    if options.committed.is_empty() && selectable.is_empty() {
+    if assets.is_empty() {
         let tolerance = model.parameters.remaining_demand_absolute_tolerance;
         ensure!(
             demand.values().all(|flow| *flow <= tolerance),
@@ -83,8 +79,7 @@ pub fn run_agent(
     // Perform optimisation
     let results = perform_optimisation(
         model,
-        &options.committed,
-        &selectable,
+        &assets,
         commodity,
         prices,
         year,
@@ -117,13 +112,8 @@ pub fn run_agent(
     }
 
     // Assemble assets from optimisation result
-    // Committed assets are returned unchanged, even with zero activity
-    let mut selected = options
-        .committed
-        .iter()
-        .map(|asset| (asset.clone(), asset.clone()))
-        .collect::<Vec<_>>();
-    for asset in &selectable {
+    let mut selected = Vec::new();
+    for asset in &assets {
         let capacity = results.capacities[asset];
         if capacity.is_zero() {
             continue; // existing assets left out here are mothballed by the pool
@@ -176,29 +166,28 @@ mod tests {
     use crate::input::load_model;
     use crate::output::DataWriter;
     use crate::units::Flow;
-    use itertools::assert_equal;
     use tempfile::tempdir;
 
-    /// Run the portfolio algorithm with only committed assets for the residential consumer in the
-    /// simple example, with the given demand in each time slice. Returns the model's committed
-    /// assets alongside the result.
-    fn run_committed(demand_per_time_slice: Flow) -> (Vec<AssetRef>, Result<Selection>) {
+    /// Run the portfolio algorithm with only existing assets (no candidate processes) for the
+    /// residential consumer in the simple example, with the given demand in each time slice.
+    /// Returns the agent's existing assets alongside the result.
+    fn run_existing(demand_per_time_slice: Flow) -> (Vec<AssetRef>, Result<Selection>) {
         let model_dir = build_patched_simple_tempdir(Vec::new());
         let model = load_model(model_dir.path()).unwrap();
-        let year = model.parameters.milestone_years[0];
+        let year = model.base_year();
         let mut pool = AssetPool::new();
         pool.commission_new(year, &mut model.user_assets.clone());
 
         let agent = &model.agents[&AgentID::from("A0_RES")];
         let commodity = &model.commodities[&CommodityID::from("RSHEAT")];
         let region_id = RegionID::from("GBR");
-        let committed = pool
+        let existing = pool
             .iter()
             .filter(|asset| asset.agent_id() == Some(&agent.id))
             .cloned()
             .collect::<Vec<_>>();
         let options = AssetOptions {
-            committed: committed.clone(),
+            existing: existing.clone(),
             ..AssetOptions::default()
         };
         let demand = model
@@ -220,17 +209,18 @@ mod tests {
             year,
             writer.debug_writer(),
         );
-        (committed, result)
+        (existing, result)
     }
 
     #[test]
-    fn run_agent_returns_committed_assets_unchanged() {
-        let (committed, result) = run_committed(Flow(1.0));
+    fn run_agent_retains_existing_assets_to_meet_demand() {
+        let (existing, result) = run_existing(Flow(1.0));
         let selection = result.unwrap();
 
-        assert_ne!(committed.len(), 0);
-        assert_equal(&selection.assets, &committed);
-        for asset in &committed {
+        assert_ne!(existing.len(), 0);
+        assert_ne!(selection.assets.len(), 0);
+        for asset in &selection.assets {
+            assert!(existing.iter().any(|existing| existing.id() == asset.id()));
             assert!(
                 selection
                     .activity
@@ -241,8 +231,8 @@ mod tests {
     }
 
     #[test]
-    fn run_agent_errors_if_committed_assets_cannot_meet_demand() {
-        let (_, result) = run_committed(Flow(1e12));
+    fn run_agent_errors_if_existing_assets_cannot_meet_demand() {
+        let (_, result) = run_existing(Flow(1e12));
         let error = result.err().unwrap();
         assert_eq!(
             error.to_string(),
