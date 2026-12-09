@@ -1,0 +1,26 @@
+src/simulation/orchestration.rs
+  s_61bc657dd51256::t_5308ae3aef370c 647-684
+  s_61bc657dd51256::t_b045f5c2d62bb0 568-569
+  s_61bc657dd51256::t_1452ee4553e560 646
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "7432bfe1d06ba63f9f0c3a04f31c3825f4d2e6b0",
+  "prompts": {},
+  "humans": {
+    "h_e76403a1cd4bf1": {
+      "author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    }
+  },
+  "sessions": {
+    "s_61bc657dd51256": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "00e41a70-3dbd-47c2-a3d1-cc70b1bd94f3",
+        "model": "unknown"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    }
+  }
+}
