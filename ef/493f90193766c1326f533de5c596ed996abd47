@@ -1,0 +1,116 @@
+tests/data/circularity/asset_capacities.csv
+  h_e76403a1cd4bf1 2-6,8,10-11,14,16-19,21-22,25-31,33-37,39-44
+tests/data/circularity/assets.csv
+  h_e76403a1cd4bf1 17,19-21,25,29
+tests/data/circularity/commodity_flows.csv
+  h_e76403a1cd4bf1 98-177,258-265,290,306-317,354-365,402-406,408-418,420-430,432-442,444-449,514-521,555-557,567-569,579-581,591-594,596-597,599-600,602-603,605-606,608-609,611-612,614-615,617-618,620-621,623-624,626-627,629-630,632-633,635-636,638-639,641-689,722-755,758-759,761-767,769,773-781,788-790,797-805,809-1169,1218-1282,1290,1294,1319-1321,1325-1333,1337-1361,1368-1373,1377-1385,1389-1397,1401-1545,1562-1657,1662-1681
+tests/data/circularity/commodity_prices.csv
+  h_e76403a1cd4bf1 2-33,50-97,114-209,214-217,226-257,270-277,282-285,290-369,378-381,386-417,422-425,434-513
+tests/data/missing_commodity/asset_capacities.csv
+  h_e76403a1cd4bf1 2-3,5-6,8-9,12,14-22
+tests/data/missing_commodity/commodity_flows.csv
+  h_e76403a1cd4bf1 2-33,146-157,194-201,226-273,306-337,402-601,610-633,650-665,670-689
+tests/data/missing_commodity/commodity_prices.csv
+  h_e76403a1cd4bf1 2-17,34-49,67-69,72,80,82-113,118-121,130-149,154-157,163-165,168,176,178-241
+tests/data/muse1_default/asset_capacities.csv
+  h_e76403a1cd4bf1 3
+tests/data/muse1_default/commodity_prices.csv
+  h_e76403a1cd4bf1 14-19
+tests/data/simple/asset_capacities.csv
+  h_e76403a1cd4bf1 2-3,5-6,8-9,12,14-24
+tests/data/simple/assets.csv
+  h_e76403a1cd4bf1 9-13
+tests/data/simple/commodity_flows.csv
+  h_e76403a1cd4bf1 2-33,146-157,194-201,226-273,306-353,418-453,466-537,546-697,710-833,842-913
+tests/data/simple/commodity_prices.csv
+  h_e76403a1cd4bf1 2-33,35-37,40,48,50-97,99-101,104,112,114-177
+tests/data/simple/debug_asset_selection_population.csv
+  h_e76403a1cd4bf1 2-10
+tests/data/simple/debug_asset_selection_population_time_slices.csv
+  h_e76403a1cd4bf1 2-33
+tests/data/simple/debug_asset_selection_portfolio.csv
+  h_e76403a1cd4bf1 2-5,11-14,20-25
+tests/data/simple/debug_asset_selection_portfolio_time_slices.csv
+  h_e76403a1cd4bf1 2-65,146-157,162-173,178-189,194-205,290-297,302-345,350-385
+tests/data/simple_competitive/asset_capacities.csv
+  h_e76403a1cd4bf1 2-3,6,8-9,12,14-25
+tests/data/simple_competitive/assets.csv
+  h_e76403a1cd4bf1 10-14
+tests/data/simple_competitive/commodity_flows.csv
+  h_e76403a1cd4bf1 2-33,146-157,194-201,226-273,306-353,358-359,362,364,366-367,371,374-376,378,380,382-384,389-397,404-406,428-430,434-713,726-849,858-929
+tests/data/simple_competitive/commodity_prices.csv
+  h_e76403a1cd4bf1 2-33,35-37,40,48,50-177
+tests/data/simple_full/asset_capacities.csv
+  h_e76403a1cd4bf1 2-3,5-6,8-9,12,14-24
+tests/data/simple_full/assets.csv
+  h_e76403a1cd4bf1 9-13
+tests/data/simple_full/commodity_flows.csv
+  h_e76403a1cd4bf1 2-33,146-157,194-201,226-273,306-353,418-453,466-537,546-697,710-833,842-913
+tests/data/simple_full/commodity_prices.csv
+  h_e76403a1cd4bf1 2-33,35-37,40,48,50-97,99-101,104,112,114-177
+tests/data/simple_ironing_out/asset_capacities.csv
+  h_e76403a1cd4bf1 2-3,5,7-9,11,13-24
+tests/data/simple_ironing_out/assets.csv
+  h_e76403a1cd4bf1 9-13
+tests/data/simple_ironing_out/commodity_flows.csv
+  h_e76403a1cd4bf1 2-82,86-87,89-95,97,101-109,116-118,140-142,146-225,274-354,358-359,361-367,369,373-381,388-390,412-414,418-697,710-833,842-913
+tests/data/simple_ironing_out/commodity_prices.csv
+  h_e76403a1cd4bf1 2-177
+tests/data/simple_marginal/asset_capacities.csv
+  h_e76403a1cd4bf1 2-3,5-6,8-9,12,14-24
+tests/data/simple_marginal/assets.csv
+  h_e76403a1cd4bf1 9-13
+tests/data/simple_marginal/commodity_flows.csv
+  h_e76403a1cd4bf1 2-33,146-157,194-201,226-273,306-353,418-453,466-537,546-697,710-833,842-913
+tests/data/simple_marginal/commodity_prices.csv
+  h_e76403a1cd4bf1 2-33,35-37,40,48,50-97,99-101,104,112,114-177
+tests/data/simple_marginal_average/asset_capacities.csv
+  h_e76403a1cd4bf1 2-3,5-6,8-9,12,14-24
+tests/data/simple_marginal_average/assets.csv
+  h_e76403a1cd4bf1 9-13
+tests/data/simple_marginal_average/commodity_flows.csv
+  h_e76403a1cd4bf1 2-33,146-157,194-201,258-353,418-453,466-537,546-697,710-833,842-913
+tests/data/simple_marginal_average/commodity_prices.csv
+  h_e76403a1cd4bf1 2-33,35-37,40,48,50-97,99-101,104,112,114-177
+tests/data/simple_mothball/asset_capacities.csv
+  h_e76403a1cd4bf1 2-3,5-6,8-9,11,14-16,19,21-22
+tests/data/simple_mothball/assets.csv
+  h_e76403a1cd4bf1 10-11
+tests/data/simple_mothball/commodity_flows.csv
+  h_e76403a1cd4bf1 2-33,146-157,194-201,274-326,333-337,339-341,343-353,498-529,531-533,535-545,594-629,642-713,722-753
+tests/data/simple_mothball/commodity_prices.csv
+  h_e76403a1cd4bf1 2-33,35-37,40,48,50-65,115,117,129-177
+tests/data/simple_tranche_size/asset_capacities.csv
+  h_e76403a1cd4bf1 2-3,5-6,8-9,11-12,14-24
+tests/data/simple_tranche_size/assets.csv
+  h_e76403a1cd4bf1 9-13
+tests/data/simple_tranche_size/commodity_flows.csv
+  h_e76403a1cd4bf1 2-33,83-85,96,101-103,107-109,119-121,140-142,146-154,194-195,198-201,226-273,306-353,418-453,466-537,546-697,710-833,842-913
+tests/data/simple_tranche_size/commodity_prices.csv
+  h_e76403a1cd4bf1 2-97,99-101,104,112,114-177
+tests/data/two_outputs/asset_capacities.csv
+  h_e76403a1cd4bf1 2-6,8-9,12,14,16,19-20,23-28,30,33-38,40-46
+tests/data/two_outputs/assets.csv
+  h_e76403a1cd4bf1 23-28
+tests/data/two_outputs/commodity_flows.csv
+  h_e76403a1cd4bf1 98-177,290-292,296-297,299-301,338-342,344-354,356-366,368-378,380-385,450-451,454,491-493,503-505,515-517,527-529,578-625,658-689,691,695,727-729,733-741,745-753,755-757,759-761,763-765,767-769,776-781,785-793,797-805,812-865,914-977,1026-1041,1090-1153,1191-1193,1197-1205,1209-1221,1223-1233,1240-1245,1249-1257,1261-1269,1276-1285,1287-1393,1442-1497,1506-1585,1634-1689,1694-1713
+tests/data/two_outputs/commodity_prices.csv
+  h_e76403a1cd4bf1 2-33,50-97,115-117,120-121,128,130-177,194-201,206-225,258-261,274-337,354-385,402-465
+tests/data/two_regions/asset_capacities.csv
+  h_e76403a1cd4bf1 3,5,8,10,15,17,21,25,27,31,39,41,45,57,59,63,75,79,81,85,97,101
+tests/data/two_regions/commodity_flows.csv
+  h_e76403a1cd4bf1 62-97,122,124,126-127,132,158-211,242,250,253,290-343,488-541,734-805,869-870,879,884,886-889,974-991,1028-1099,1197,1199-1200
+tests/data/two_regions/commodity_prices.csv
+  h_e76403a1cd4bf1 26-37,48,60,72,85,97,105,107-108,140-145,176,178,181,191-192,203-204,212,214-215,217
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "ef493f90193766c1326f533de5c596ed996abd47",
+  "prompts": {},
+  "humans": {
+    "h_e76403a1cd4bf1": {
+      "author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    }
+  }
+}
