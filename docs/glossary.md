@@ -48,7 +48,9 @@ annual *Availability* can provide at most 50 MW over the year. This is a limit, 
 how much the *Asset* is actually used; that is its *Utilisation*.
 
 **Base Year:** The starting *Year* of a model run. The *Base Year* is typically calibrated to known
-data, including *Asset* stock and *Commodity* consumption/production.
+data, including *Asset* stock and *Commodity* consumption/production. In the *Base Year*, *Agents*
+can only retain existing *Assets*, not invest in new ones; any *Capacity* not needed to meet demand
+is mothballed, as in other years.
 
 **Calibration:** The act of ensuring that the model represents the system being modelled in a
 historical base year. A set of *Assets* must exist in the *Base Year* sufficient to serve *Base Year*

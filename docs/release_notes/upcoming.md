@@ -29,6 +29,11 @@
   `commodities.csv`, or `fallback_pricing_strategy` in `model.toml`, must switch to another strategy
 - Prices in cyclically-dependent markets are now seeded with the previous year's (or previous
   ironing-out iteration's) prices, or zero if there are none, rather than with shadow prices
+- The base year is now treated like every other year: agents choose which existing assets to retain,
+  and existing capacity that is not needed is mothballed (and later decommissioned) rather than
+  always being dispatched. Agents still cannot invest in new assets in the base year, and an error
+  is raised if existing assets cannot meet base-year demand. Base-year results may therefore differ
+  from previous versions
 
 ## Bug fixes
 
