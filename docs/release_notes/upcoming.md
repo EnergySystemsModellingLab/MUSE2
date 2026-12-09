@@ -33,7 +33,8 @@
   and existing capacity that is not needed is mothballed (and later decommissioned) rather than
   always being dispatched. Agents still cannot invest in new assets in the base year, and an error
   is raised if existing assets cannot meet base-year demand. Base-year results may therefore differ
-  from previous versions
+  from previous versions. A warning is now logged for any existing capacity that is mothballed in
+  the base year
 
 ## Bug fixes
 

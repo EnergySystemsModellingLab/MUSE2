@@ -11,7 +11,7 @@ use crate::units::{Activity, Capacity, Flow};
 use anyhow::{Context, Result};
 use context_manager;
 use indexmap::IndexMap;
-use log::info;
+use log::{info, warn};
 use std::path::Path;
 use std::sync::Arc;
 
@@ -46,6 +46,37 @@ where
     }
 
     flows
+}
+
+/// Warn about any existing capacity that has been mothballed in the base year.
+///
+/// This must be called after capacity has been mothballed for the base year, but before any
+/// mothballed capacity is decommissioned. At that point all mothballed capacity in the pool is
+/// capacity that agents chose not to retain in the base year.
+fn warn_mothballed_in_base_year(asset_pool: &AssetPool, mothball_years: u32) {
+    let outcome = if mothball_years == 0 {
+        "decommissioned"
+    } else {
+        "mothballed"
+    };
+
+    for asset in asset_pool.iter() {
+        let mothballed = asset.mothballed_capacity();
+        if mothballed.is_zero() {
+            continue;
+        }
+
+        warn!(
+            "{} of {} capacity of existing '{}' asset in region '{}' (ID: {}, agent: '{}') was \
+            not retained in the base year and has been {outcome}",
+            mothballed.total_capacity(),
+            asset.total_capacity(),
+            asset.process_id(),
+            asset.region_id(),
+            asset.id().expect("Asset in pool must be commissioned"),
+            asset.agent_id().expect("Asset in pool must have an agent"),
+        );
+    }
 }
 
 /// Run the simulation.
@@ -144,6 +175,9 @@ pub fn run(model: &Model, output_path: &Path, debug_model: bool) -> Result<()> {
 
         // Decommission unused assets
         asset_pool.mothball_unretained(existing_assets, year);
+        if year == base_year {
+            warn_mothballed_in_base_year(&asset_pool, model.parameters.mothball_years);
+        }
         asset_pool.decommission_mothballed(year, model.parameters.mothball_years);
 
         // Write newly commissioned assets
