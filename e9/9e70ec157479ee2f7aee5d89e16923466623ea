@@ -1,0 +1,959 @@
+src/graph/investment.rs
+  s_83fb8d859a105f::t_92d8cb0f793628 143-144
+  s_83fb8d859a105f::t_42959866b7bd2d 273-274
+  s_83fb8d859a105f::t_0f351d813399f2 18,24-27,43-55,57-58,60-62,66,73-75,77-80,84-88,91,96-97,99,107,137,139-141,241,251,256-260,263-272,275-276,279,281-288,292,294-301,303-306,308,310-316,318,320-322,324-326,328,331-334,337,373-374,376,387,389-397,400,402-405,407-409,608
+  h_e76403a1cd4bf1 15,19,40,41,42,70,89-90,98,100,101,244,249,253,381-383,410-411,512,515,518,519,522,533-537,540-548,551,553-560,562-565,571-573,575-577,581-583,586-589,591,594,607,610,612,613-615,617,621,628,638,645,648-650,653,654-655,656,657,671,682,702,710-714,715,716,718,722,724-726,731,733,734-737,739,742,744-745,747-748
+  s_83fb8d859a105f::t_d987f440f91a0f 539,611,703,723,727,732
+  h_e76403a1cd4bf1 612
+  s_83fb8d859a105f::t_954a047c0669fc 584-585,590,592,596-598,628,630
+  s_83fb8d859a105f::t_6958ec0a60d174 208-210,211-215
+  s_83fb8d859a105f::t_3ef85010019582 515,522
+  s_83fb8d859a105f::t_696f6671ab9ae2 352,354,359-360,373-375,384
+  s_83fb8d859a105f::t_d240adb3a7f3da 238,243,245-249
+  s_83fb8d859a105f::t_3cf12e165f510b 410-411
+  s_83fb8d859a105f::t_b3038508d5b61a 56,70
+  s_83fb8d859a105f::t_ce88ed44e0fa5c 42
+  s_83fb8d859a105f::t_a762d4048f1f7e 180-181
+  s_83fb8d859a105f::t_17e36268e72132 115-117,528-530,567-570,574-578,599-607,624-627,631-637,639-652,657-670,672-680,684-693,696-699
+  s_83fb8d859a105f::t_99bdaf37f2c00c 102-104,110-114,119-133,134
+  s_83fb8d859a105f::t_11889eb792114c 156-159,204-207
+  s_83fb8d859a105f::t_74901872b1ab9d 239,242
+  s_83fb8d859a105f::t_067aa272bd4dc5 5-6
+  s_83fb8d859a105f::t_5b97fda6ee478a 339-351,353,355-358,361-372
+  s_83fb8d859a105f::t_0302535f8cb496 135-136
+  s_83fb8d859a105f::t_e81820261cbaf8 244
+  s_30df774c9b18fd::t_e61c627378b82c 131-133,134
+  s_30df774c9b18fd::t_59420b7a542edf 59
+  s_30df774c9b18fd::t_0663fb70b258dc 135-136
+  s_78c186f8421175::t_f69d5958eafb76 4
+src/simulation/prices.rs
+  s_83fb8d859a105f::t_0f50cca3aa6da0 358
+  s_83fb8d859a105f::t_3ecd913f36460f 205
+  s_1a096aca9a2311::t_30825a392a3443 116-117,244-245,244-245
+  s_1a096aca9a2311::t_4b8c2621847380 67-68,67-68,76-79,76-79,85-87,85-87,90,90,92-93,92-93,95,95,97,99,99,324,340
+  s_1a096aca9a2311::t_cbf8ad93099fcf 15
+  s_1a096aca9a2311::t_4cc53869de0524 127-128,146-147,146-147,158-159,158-159,184-185,196-197,196-197,208-209,208-209,223-224,223-224,256-257,364-365,389-390,389-390
+  s_1a096aca9a2311::t_a0e350235a2201 264-270
+  s_1a096aca9a2311::t_c8ccac87b84d2a 299-300,312-313,325,327-328,341,343-344
+  s_1a096aca9a2311::t_56f5506f687fba 106-107
+  s_f6e10436c60552::t_d7ad5774544df1 83-84,91,94,98,100-101,105,118-119,124,129,149,161,171,177-179,187,212,226,368,373,376-377,379
+  s_f6e10436c60552::t_ee828a8867c6bd 1313,1320-1321,1324,1335,1680-1682,1684,1686
+  s_f6e10436c60552::t_19afab075662d0 1664-1669,1671-1677,1679,1685,1687-1712
+  s_f6e10436c60552::t_de2b184dc4ad07 378
+  s_f6e10436c60552::t_ebe25f9abf8f01 1670,1683
+  s_f6e10436c60552::t_6d31370cf3c622 12
+  h_e76403a1cd4bf1 9
+docs/model/commodity_graphs.md
+  s_83fb8d859a105f::t_9afe3a7f1620df 272
+  h_e76403a1cd4bf1 169,189,201,208
+  s_e3618010bfe6e6::t_bd8e46415a35c2 144-145
+  s_e3618010bfe6e6::t_76284ec6c7e7e6 154-155,159,164,171,174-176,178,184,188,192,197,202,206-207,219,224-226,231-234
+  s_e3618010bfe6e6::t_3949e3b7655cc0 218
+  s_6fc1e99d5da531::t_9440f9abd3cb27 156-158,160-163,165-168,172-173,177,179-182,185-187,190-191,193-196,198-200
+  s_ec6102e006e663::t_378b438ef1ea02 133,183
+  s_d51226cfb43933::t_a75e7314b471b5 150-152,271
+src/input.rs
+  s_83fb8d859a105f::t_81e759086c7b15 310-311
+  s_81418a8f8b8f6a::t_03e2ec390dd93a 368
+  s_81418a8f8b8f6a::t_12602cab9f80e8 5-8,333-334,338,340-343,359-365,369
+tests/data/circularity/asset_capacities.csv
+  s_135dd534e72d7a::t_88403f2e0675ce 7,7,9,9,12,12,13,13,15,15,20,23,32
+  h_e76403a1cd4bf1 24
+tests/data/circularity/commodity_flows.csv
+  h_e76403a1cd4bf1 594-641,806-808,1287,1289,1292,1293,1295-1296,1297,1307-1309
+tests/data/circularity/commodity_prices.csv
+  h_e76403a1cd4bf1 242-249,258-265,322-330,370-373,382-385,418-421
+src/simulation/market.rs
+  s_83fb8d859a105f::t_933fe93260fa2c 17-20,22,34
+  s_83fb8d859a105f::t_4948ecb6a05c7f 46
+  s_e3618010bfe6e6::t_34a4b22f94a91a 15
+  s_378dcf4051c8b4::t_4b048f1e903747 6
+  s_2e1dd1bff3094e::t_6ec53bdb93289e 13,16
+  s_cf4080527ce1cc::t_eff522dcd8c6ce 2-3,12
+  s_e9f319fdfdf5ba::t_48f54f79c3de6f 3
+docs/images/investment_order_example.svg
+  s_e3618010bfe6e6::t_24713f89ae3cd0 7-9,11,14-15,19-20,25-27,32-34,39-40,45-47,52-53,58-59,64-65,70-72,77-78,83-84,89-90,95-96,101-104
+docs/images/investment_order_example.dot
+  s_e3618010bfe6e6::t_5b1fb6af931216 18-19,33
+docs/model/prices.md
+  s_e3618010bfe6e6::t_d8688c9dcc8d72 232-233
+  s_e3618010bfe6e6::t_db8b2ef8fca008 114,120-124,120-124,126-130,126-130
+  s_6fc1e99d5da531::t_a2c4b3dd2f2f60 115-116,115-116
+  s_f6e10436c60552::t_ad5a2a83d712cd 235
+  s_f6e10436c60552::t_5e8a34ede93deb 117-119,125
+  s_d51226cfb43933::t_419d6434c96ab3 4-5,144
+  h_e76403a1cd4bf1 186
+  s_26f4484545d7de::t_06890812e3db9b 144,186
+docs/model/investment.md
+  s_e3618010bfe6e6::t_89cb38af335dfc 221
+  s_e3618010bfe6e6::t_0f66a3bd289351 51,51,61-63
+  s_6fc1e99d5da531::t_c7b42bd145df43 42-48,42-48,52-60
+  s_135dd534e72d7a::t_574138b75e3de9 116
+  s_ec6102e006e663::t_f7d43aa4f4b8b5 1,6-12,72-74,80-83,112,117-118,125-127,134,141,154,165,170,170,174-177,181-184,188,194-196,198-201,215
+  h_e76403a1cd4bf1 48,179
+  s_d51226cfb43933::t_8d7fdefc0f7c8a 25-29,49-50,167-169,203,205-209,211-213
+  s_99af4196b18650::t_36c48ff729be5b 119-120,128
+docs/release_notes/upcoming.md
+  h_e76403a1cd4bf1 25
+  s_e3618010bfe6e6::t_abf96e705442c5 38,42
+  s_e3618010bfe6e6::t_7bb626473e1260 8
+  s_ec6102e006e663::t_ffed6f71f20d9c 9-11,26-27,43
+  s_f6e10436c60552::t_5e8a34ede93deb 28-31
+  s_99af4196b18650::t_36c48ff729be5b 12-13,44
+src/simulation/agent/competitive/optimisation.rs
+  s_378dcf4051c8b4::t_4886f57c7d1dbc 1-2,1-3,6,9-10,14-18,14-18,21,22-23,26-27,30-36,43,48-52,48-53,55,57-59,62-63,65-69,71-80,83,84-85,86-89,105,107-112,117,119,121,124,126-129,126-130,132-150,153,155-156,158,241,243,245-246
+  h_e76403a1cd4bf1 13,19-20,37-42,44-47,54,56,60,64,81,90-104,106,120,123,151-152,157,159,160,162-166,190,230,236,239,240,240
+  s_378dcf4051c8b4::t_41e458bcfddbf0 7
+  s_378dcf4051c8b4::t_f2fb35815395a7 53,61,130
+  s_378dcf4051c8b4::t_2a99f7f1c0a325 24-25,28,196,242,244
+  s_378dcf4051c8b4::t_0a22332463601d 4-5,70
+  s_674d94b7e26db3::t_d04769b9c2b661 29,82
+  s_87c5e8dae63a5a::t_739ddabd1212c4 113-115,118,122,125,131,154,161,167-185
+  s_87c5e8dae63a5a::t_408320bc651f21 186
+  s_1fc435fbb0d98a::t_45660f6ac6f0d4 8
+src/simulation/agent/competitive/constraints.rs
+  s_378dcf4051c8b4::t_4886f57c7d1dbc 1,1,3-4,3-4,7-20,23-24,29,35,39-48,50-52,54,56,76-83,76-86,84-86,89-100,102-103,104-108,110,112-114,116-120,122-124,127,136-139,146-148,156-160,162,164,169-179,184-193,196,253-254
+  h_e76403a1cd4bf1 6,21-22,25-28,30-34,36-38,49,53,55,57-75,196,214,253-254
+  s_378dcf4051c8b4::t_f2fb35815395a7 87-88,101,109,111,115,121,125-126,128-135,140-145,149-155,161,163,165-168,180-183,194-195,197-206
+  s_378dcf4051c8b4::t_0a22332463601d 209-213,215-251
+  s_1fc435fbb0d98a::t_45660f6ac6f0d4 2
+src/simulation/agent/competitive/metrics.rs
+  s_378dcf4051c8b4::t_4886f57c7d1dbc 1-2,3-4,6-8,13-16,17-20,22-23,24-33,35,38-49,51-53,55-64,66-110,112-147,149,151-154,156-192,194-195,197,199,209-212,215-220,222-231,233-234,236,238,248-257,260-265,267-275,277-278,280-281,284,286-290,300-301,302-347,349-435,437-463,465-738,740-859
+  s_c5245ca3f71151::t_fccf5e0696b471 65,111,148,150,155
+  s_c5245ca3f71151::t_00e3d2ddc2ee7e 282
+  h_e76403a1cd4bf1 10,21,193,196,200-201,202,203-205,206,208,221,232,235,239-240,241,242-244,245,247,266,279,283,291-292,293,294-296,297,299
+  s_378dcf4051c8b4::t_2a99f7f1c0a325 36,50,54,207,213,246,258,276,298,464,739
+  s_d6a9f5fb1e2597::t_a4d2a676d22c55 34,214,259,436
+  s_674d94b7e26db3::t_d04769b9c2b661 37,198,237,285
+src/simulation/agent/competitive.rs
+  s_378dcf4051c8b4::t_f42937c942311c 2-4,6,8
+  s_378dcf4051c8b4::t_ad97f943bea7a7 11,13-14,17,21,25,25-26,25-26,26,26,28-31,28-31,28-31,33-34
+  s_378dcf4051c8b4::t_4b048f1e903747 22-23
+  s_378dcf4051c8b4::t_e4e45594267615 512
+  s_378dcf4051c8b4::t_1928fe6f37f23d 508-511,513-517
+  s_378dcf4051c8b4::t_7cbef091340c75 10,36,68,86-88,90-92,94-99,108-110,119,121-130,141-154,156-158,162-169,180-183,180-183,193-216,193-216,219,221-223,230,350,353,377-500,502-507,518-588,590-658
+  s_378dcf4051c8b4::t_bbac21ffc319e6 659
+  s_378dcf4051c8b4::t_97407b7b1c3f18 39,42-49,52,52,54-56,61-64,67-68,71,82-84
+  s_c5245ca3f71151::t_00e3d2ddc2ee7e 85
+  s_c5245ca3f71151::t_fccf5e0696b471 5,7
+  h_e76403a1cd4bf1 19-20,24,27,161,184-189,190-192,218,501,589
+  s_378dcf4051c8b4::t_d3eb4e7346b078 65
+  s_378dcf4051c8b4::t_41e458bcfddbf0 112,120,140,155,159-160,217,220
+  s_ccce7bde008f77::t_807d9d7b0d8985 176
+  s_d6a9f5fb1e2597::t_a4d2a676d22c55 100-102,104-107
+  s_674d94b7e26db3::t_41e90c2879625f 70
+  s_674d94b7e26db3::t_e68c3b969f749c 113
+  s_674d94b7e26db3::t_91998feae31c81 338-349
+  s_a558acceac4de2::t_adb539da4f32b5 1,37-38
+  s_a558acceac4de2::t_0332913cf96259 60
+  s_a558acceac4de2::t_50842107f3dfa6 12
+  s_a558acceac4de2::t_0aa04c53aed24a 16,35,66,73-74
+  s_a558acceac4de2::t_e86025d6ee8670 75-81
+  s_87c5e8dae63a5a::t_96a6a9fa13d709 131-132,134-138,352-355,357-361,363-376
+  s_87c5e8dae63a5a::t_8f754b1f113b38 224-230,328-330,333-337,351
+  s_87c5e8dae63a5a::t_01337c8c132ffd 100-102,106-107,114,118,139
+  s_40627939b0c900::t_8e167b3e449060 27,185-192
+  s_40627939b0c900::t_9f58857cd9a022 24
+benches/competitive.rs
+  h_e76403a1cd4bf1 14,234
+  s_a558acceac4de2::t_50842107f3dfa6 5,202-205
+  s_1a096aca9a2311::t_4b8c2621847380 19,110,114
+  s_f6e10436c60552::t_29998a3fa5285c 115
+  s_2e1dd1bff3094e::t_9753c359f241c2 15
+  s_2e1dd1bff3094e::t_50da9e9ee1ace2 16-17
+src/output.rs
+  s_378dcf4051c8b4::t_fd71f92134cc0c 17-18,238,244-245,262,268,452,464-465,471,473-474,483-485
+  s_378dcf4051c8b4::t_be68c7acb56112 549,1014-1015,1017-1037,1039-1040,1053-1068
+  s_378dcf4051c8b4::t_ab71244bb4cc11 550,812,1013
+  s_378dcf4051c8b4::t_3399e8c0019c79 10,645-646
+  s_9c82011db8f22b::t_4f8b2c345cccf4 709
+  s_9c82011db8f22b::t_69ef9586a8a0d7 572-573
+  s_9c82011db8f22b::t_522fa03ebc5834 164-165,167-168,695,697,733,735
+  h_e76403a1cd4bf1 8,644,719
+src/fixture.rs
+  s_378dcf4051c8b4::t_91b6d28aad7670 7,19,21-22
+  s_378dcf4051c8b4::t_6026d1d4d5bcb4 5
+  s_378dcf4051c8b4::t_715f0107525eee 341
+  h_e76403a1cd4bf1 219
+  s_f6e10436c60552::t_51151cf0ef57cf 153,169,185
+src/simulation/agent/competitive/output.rs
+  s_378dcf4051c8b4::t_3399e8c0019c79 1-3,5-6,8-49,51-56,57-60,62-67,72-84,86-97,103-111,114-123,125-131,133-136,138-162,164-203
+  h_e76403a1cd4bf1 7,113,137
+  s_d6a9f5fb1e2597::t_a4d2a676d22c55 124,132
+src/agent.rs
+  s_378dcf4051c8b4::t_715f0107525eee 41-42,69-72,77-78,79
+  s_378dcf4051c8b4::t_5cf48ea8b17a73 83-84
+  s_378dcf4051c8b4::t_e3ac8db39ceb70 73-74,76
+  h_e76403a1cd4bf1 75,77-79
+  s_4b2144db0d7561::t_089b406cc14599 82
+src/input/agent.rs
+  s_378dcf4051c8b4::t_501f3b9d1d7deb 201-203,263-266,268-273,268,268-272,269-272,276,281-292,281-292
+  s_378dcf4051c8b4::t_715f0107525eee 5,35
+  s_378dcf4051c8b4::t_921d0a557327ca 293
+  s_378dcf4051c8b4::t_9ccb6ab8042fcc 274-276
+  s_378dcf4051c8b4::t_d355dc0faeedf7 273
+  s_ec6102e006e663::t_32f30b4ac27736 222
+  s_ec6102e006e663::t_e65c14f3821347 267
+  s_4b2144db0d7561::t_089b406cc14599 277-280
+src/input/agent/search_space.rs
+  s_378dcf4051c8b4::t_dea1703f394ac8 262
+  s_378dcf4051c8b4::t_715f0107525eee 294
+schemas/input/agents.yaml
+  s_378dcf4051c8b4::t_a4d5aa69ecd35c 14-15,17-18
+  h_e76403a1cd4bf1 19-21,24-25
+  s_4b2144db0d7561::t_089b406cc14599 16
+  s_99af4196b18650::t_36c48ff729be5b 22-23
+src/simulation/agent/competitive/coefficients.rs
+  s_c5245ca3f71151::t_fccf5e0696b471 63
+  s_c5245ca3f71151::t_00e3d2ddc2ee7e 40,65
+  s_d6a9f5fb1e2597::t_a4d2a676d22c55 15-16,19,21-22,28,31-33,35-37,42-43,53-54,67-68,76,83,85,92,95,97-98,100,102,107
+src/graph.rs
+  h_e76403a1cd4bf1 26,43,45-46,48,84,86-87,97,99,103,104,105-110,113-117,121-127,131-154,156-159,160-164,165,166,167,168-169,170,177,179,184-186,187-188,189,198,206,208,211,218
+  h_e76403a1cd4bf1 104,160-164,166,168-169,184-186,189,208,211
+src/graph/validate.rs
+  h_e76403a1cd4bf1 14,33-34,37-39,46,50,55-58,64,117,149,159,167,174,192,203,209,216,220,256-265,290-299,304,324,340-344,349,370-379,384
+tests/cli.rs
+  h_e76403a1cd4bf1 75
+  s_81418a8f8b8f6a::t_12602cab9f80e8 76
+src/asset.rs
+  s_9c82011db8f22b::t_b317d6fca77a3c 997
+  s_9c82011db8f22b::t_70cbcc4eb26189 828
+  s_9c82011db8f22b::t_99383e725d3c81 841-842
+  s_9c82011db8f22b::t_81db92617636d6 995-996,1003,1006,1008,1035,1048,1061,1062,1069-1070,1074-1077,1096,1098-1101
+  s_9c82011db8f22b::t_ae7a72e38ac96e 49
+  s_9c82011db8f22b::t_c40fa438e8aca3 1047,1114
+  s_9c82011db8f22b::t_0ee9dff81e8681 836-837
+  s_9c82011db8f22b::t_370a60d93b60a2 848,855,1111,1643-1644,1648,1650,1653-1657,1662,1668-1670,1675,1682,1693,1697,1704,1720,1728,1733,1739,1741,1747,1749,1752-1753,1758,1764,1766-1767,1772-1773,1784,1786-1788,1792,1795
+  s_9c82011db8f22b::t_4d34aadf878044 1716
+  s_9c82011db8f22b::t_54998a405a7d11 12-13
+  s_9c82011db8f22b::t_738e3ad96f063b 1757
+  s_9c82011db8f22b::t_e4f91321c9e42a 838-840
+  s_9c82011db8f22b::t_225ab61e912634 843
+  s_9c82011db8f22b::t_7c7be9dce9f96b 1045-1046
+  s_9c82011db8f22b::t_a7f01748b44313 1049
+  s_9c82011db8f22b::t_ec06b8b0edf325 1112-1113
+  s_9c82011db8f22b::t_46deed9973a13e 1275-1276
+  s_9c82011db8f22b::t_8b0ec6f17488cd 1278-1279
+  s_9c82011db8f22b::t_be7cf6963b017c 1641-1642
+  s_9c82011db8f22b::t_ec5bb2f98f8f62 1793
+  s_9c82011db8f22b::t_1ced528dd91dd3 1838
+  h_e76403a1cd4bf1 829,1009-1012,1014,1016-1018,1023-1030,1034,1040-1042,1050-1051,1053,1057-1060,1064-1067,1078-1090,1093-1094,1097,1211,1277,1646-1647,1677,1687,1709-1710,1727,1740,1742,1748,1751,1759,1768,1779-1780,1785,1801,1814-1815,1839
+  s_1fc435fbb0d98a::t_45660f6ac6f0d4 1203-1210,1212-1243,1399-1438
+  s_1fc435fbb0d98a::t_af39211fc850bc 23
+  s_1fc435fbb0d98a::t_8245bdeb7784d5 1439
+src/asset/capacity.rs
+  s_9c82011db8f22b::t_f7d36d053fe874 341
+  s_9c82011db8f22b::t_b1a6b03cc3ce4d 239-253,269
+  s_9c82011db8f22b::t_ab6bd976daeb39 279-280,282,287-289
+  s_9c82011db8f22b::t_5ac16cae4fb6c6 64,67,71,75,78,100-104,106-107,113-119,128-148,158-182,189-202
+  s_9c82011db8f22b::t_ac081b695e9e4a 6,8-17,21-30,36,42,51-53
+  s_9c82011db8f22b::t_29f65bf8fafee3 290,300-304,319-320,322
+  s_9c82011db8f22b::t_842476b2c1022a 62,65-66
+  s_9c82011db8f22b::t_7a3e4628ac6bcf 63,70,72-74,76-77
+  s_9c82011db8f22b::t_7ec9caa2ab2b9c 78,92
+  s_9c82011db8f22b::t_45720f419e6696 81-88
+  s_9c82011db8f22b::t_7e406da99ef22f 79
+  h_e76403a1cd4bf1 31,44,80,98,221,235,255-256,260-261,265-266,281,284-285,306-308,321,324-325,337
+  s_378dcf4051c8b4::t_a7f7fb37c162cc 80
+src/asset/pool.rs
+  s_9c82011db8f22b::t_dfe9aee6f78cbe 102-103,107
+  s_9c82011db8f22b::t_e1c8fc7ddc8713 104,109-111
+  s_9c82011db8f22b::t_26e770b7b12c0f 113
+  h_e76403a1cd4bf1 105,112,548-550,634,647,653,662-663,676,682,693
+tests/data/simple_ironing_out/asset_capacities.csv
+  s_135dd534e72d7a::t_88403f2e0675ce 4,4,6,6,10,12
+tests/data/simple_tranche_size/asset_capacities.csv
+  s_135dd534e72d7a::t_88403f2e0675ce 7,13
+tests/data/simple_marginal_average/asset_capacities.csv
+  s_135dd534e72d7a::t_88403f2e0675ce 4,4,7,7,10,13
+tests/data/two_outputs/asset_capacities.csv
+  s_135dd534e72d7a::t_88403f2e0675ce 7,7,10,10,11,11,13,13,18,21,32
+  h_e76403a1cd4bf1 15,22,29
+schemas/input/assets.yaml
+  s_135dd534e72d7a::t_6382e602bfea29 26-27
+tests/data/muse1_default/asset_capacities.csv
+  s_135dd534e72d7a::t_88403f2e0675ce 2
+  h_e76403a1cd4bf1 4,4,5-6,5-6,5-6,8-9,8-9,8-9,8-9,12-13,12-13,12-13,12-13,18-19,18-19,18-19,18-19,26-27,26-27,26-27,26-27,36-37,36-37,36-37,36-37
+tests/data/two_regions/asset_capacities.csv
+  s_135dd534e72d7a::t_88403f2e0675ce 2,4,7,14,24,38,56,78
+  h_e76403a1cd4bf1 6,9,9,11-12,11-12,16,16,16,18,18,18,20,20,20,26,26,26,28,28,28,30,30,30,40,40,40,42,42,42,44,44,44,58,58,58,60,60,60,62,62,62,80,80,82,82,84,84
+tests/data/simple/asset_capacities.csv
+  s_135dd534e72d7a::t_88403f2e0675ce 4,4,7,7,10,13
+tests/data/missing_commodity/asset_capacities.csv
+  s_135dd534e72d7a::t_88403f2e0675ce 4,4,7,7,10,13
+tests/data/simple_marginal/asset_capacities.csv
+  s_135dd534e72d7a::t_88403f2e0675ce 4,4,7,7,10,13
+src/input/asset.rs
+  s_135dd534e72d7a::t_d0e652b85a34b3 142-143,234-235,237-250,252-256
+  s_135dd534e72d7a::t_f490ead7875d55 257-258
+  h_e76403a1cd4bf1 119,140,228-229,230,231,281-282,283,284
+tests/data/simple_mothball/asset_capacities.csv
+  s_135dd534e72d7a::t_88403f2e0675ce 4,4,7,7,10,12-13,17
+tests/data/simple_full/asset_capacities.csv
+  s_135dd534e72d7a::t_88403f2e0675ce 4,4,7,7,10,13
+schemas/output/asset_capacities.yaml
+  h_e76403a1cd4bf1 16-18,24-26
+src/simulation/agent/portfolio/output.rs
+  s_378dcf4051c8b4::t_4c2e179fd6413b 1-3,5-12,14-15,17-42,44-47,48,82-86,88,90-104,106-112,120-157
+  s_378dcf4051c8b4::t_a645a420a0bde7 13,16
+  s_74a80dff1d140e::t_56d15af274603c 4,49-58,60-69,78-81,89,113,115-119
+  s_74a80dff1d140e::t_773a030c358efd 70-77
+src/simulation/agent/portfolio/optimisation.rs
+  s_378dcf4051c8b4::t_4c2e179fd6413b 1,1,3-4,3-4,6,6,9-20,9-20,22,22,25-28,25-28,30,30,32-33,52-53,58,60-61,62-64,65,116-120,122-130,132-135,137-151,153-154,155-161,163-168,170-173,175-176,180-183,184-194,196-206,207-228,230-236,248-254
+  h_e76403a1cd4bf1 8,121,136
+  s_674d94b7e26db3::t_b8de537e43ad7b 229
+  s_674d94b7e26db3::t_f3710721bd203c 31
+  s_8631bd4610aac6::t_c4e1e5d8c23f17 94,177-178
+src/simulation/agent/portfolio/constraints.rs
+  s_378dcf4051c8b4::t_4c2e179fd6413b 1,2-4,6,8-13,16-17,20-22,24-29,31-33,35-45,48-51,53-56,58-66,68-71,73-79,83-96,102-114,117-120,121-243
+  s_8fa0adb092a65a::t_3b2080b5fe7a91 115-116
+  s_8fa0adb092a65a::t_8799181d318076 80-82
+  h_e76403a1cd4bf1 7
+src/simulation/agent/portfolio.rs
+  s_378dcf4051c8b4::t_b30311315bae3e 2-5,7-8,11,13-14,16,18-19,20,22,24,27,30-37,40,40,42-44,47,49-52,55-56,64,78-81,83-85,103-104,113-114,118-122,125-128,130-131,133-134,136-140,142,143-144,244
+  s_378dcf4051c8b4::t_d3eb4e7346b078 53,88
+  s_74a80dff1d140e::t_87d213f81dc621 41
+  s_74a80dff1d140e::t_56d15af274603c 9,57
+  h_e76403a1cd4bf1 12,21,23
+  s_674d94b7e26db3::t_3e000560714d42 58,123-124,129,132
+  s_a558acceac4de2::t_0332913cf96259 48
+  s_a558acceac4de2::t_adb539da4f32b5 1,25-26
+  s_a558acceac4de2::t_50842107f3dfa6 61
+  s_a558acceac4de2::t_e86025d6ee8670 145,152,155-156
+  s_a558acceac4de2::t_0aa04c53aed24a 6,17,54,60,62-63,135,141
+  s_8631bd4610aac6::t_6545f99b5d1c31 158-161,163,165-166,168,169-170,175-176,178-180,183,185-189,191-207,208-209,211,213-215,218-219,224-233,237-244
+  s_8631bd4610aac6::t_a974c2e3a08c12 162,164,181-182,236
+  s_8631bd4610aac6::t_c4e1e5d8c23f17 65-66,89-102
+  s_ccce7bde008f77::t_fb1b66f0f8d43c 167,210
+  s_74a80dff1d140e::t_46a942c5209a48 210
+  s_5a8ab3438e6345::t_6044d99618cfb9 15,67-68,70-79
+docs/model/agents.md
+  s_ec6102e006e663::t_3f4d051588b762 426,454
+  s_ec6102e006e663::t_8db810171e61b1 3-23,32-33,34,42-44,47,50,52-54,56-63,66-81,86-102,109-111,114-123,125-135,137-140,142-157,160-161,167-169,172-173,175-179,181-183,206-215,217-221,224-228,232-235,237-241,244-247,252-266,272-274,272-274,276-287,279-287,289-306,308-316,318-330,334,342-388,394-405,407,412-418,421-422,425,427,429-453,455-465,467-469,471-472,475-485,488,493-494,496-497,572,575-578,580-586
+  h_e76403a1cd4bf1 1-2,28,31,216,222,275,288,317,524,556,579
+  s_ec6102e006e663::t_63599ee2d657a8 64-65
+  s_8fa0adb092a65a::t_8799181d318076 466,470,473-474
+  s_f828466d789f1a::t_4192377ccc309c 229-231
+  s_f828466d789f1a::t_4b496e8225b8aa 192-194
+  s_f828466d789f1a::t_424628d73fca25 158-159,162-166,170-171,174,180,184-185,188-191,195-196,199-205
+  s_f828466d789f1a::t_c2edcb9ff0cc2e 104-108,112
+  s_f828466d789f1a::t_5be680478847a6 267-271
+  s_f828466d789f1a::t_fe1fc6be85138a 335-336,340-341
+  s_f828466d789f1a::t_c8c85752a51153 35-41
+  s_f828466d789f1a::t_8f59a41b1e65f3 587
+  s_f828466d789f1a::t_bea94b0e6ea9a7 249-251
+  s_f828466d789f1a::t_9b534e26dba19b 242-243,248
+  s_f828466d789f1a::t_c84a4bbf12861a 113
+  s_934a99b98bc1a6::t_cfd98cf75e78bb 48-49,51,55,124,136,141,186-187,307
+  s_4b2144db0d7561::t_089b406cc14599 29-30
+  s_99af4196b18650::t_52af8225866c93 501-503,508,510,518,532,534
+  s_99af4196b18650::t_ec834dc5b5833d 504,512,526-529,531,533,535-555,557
+  s_99af4196b18650::t_1ea81a58e1606e 509
+  s_99af4196b18650::t_36c48ff729be5b 498-500,571
+  s_99af4196b18650::t_9a31eaaae8af4b 511,513-517,519
+  s_99af4196b18650::t_fc49ec1fe3e3f7 565-567
+  s_99af4196b18650::t_381ff1ab70cd57 558-560,563
+  s_99af4196b18650::t_c75773048c3a18 525
+docs/glossary.md
+  s_ec6102e006e663::t_b2e22b2cf02cde 37-39
+  s_ec6102e006e663::t_a59123b073fdce 36,137-139,201,239-241
+  s_f828466d789f1a::t_595be06fc0aa1a 140
+  h_e76403a1cd4bf1 115
+docs/SUMMARY.md
+  s_ec6102e006e663::t_378b438ef1ea02 17-18
+docs/model/README.md
+  s_ec6102e006e663::t_378b438ef1ea02 50-51,82-84,101
+  s_78c186f8421175::t_ab89ddbaffb7f8 61,63,65,67,75,79,81,85,87,93,95
+  s_40627939b0c900::t_0e84df2449bee0 99
+  h_e76403a1cd4bf1 76-78,88-89,90,94,96-97,98
+tests/data/missing_commodity/commodity_flows.csv
+  h_e76403a1cd4bf1 341,344,354-356,369-371
+tests/data/muse1_default/commodity_prices.csv
+  h_e76403a1cd4bf1 26-37,44-55,48,62-73,66,81,83-86,84-85,85,87,88-91,98,98,100-101,100,103,104,106,107,109,116,118,121
+tests/data/simple_ironing_out/commodity_flows.csv
+  h_e76403a1cd4bf1 355-357,397-405
+tests/data/muse1_default/commodity_flows.csv
+  h_e76403a1cd4bf1 62-73,62-73,70-71,122-123,122-123,126-127,126-127,132-133,132-133,206-217,206-217,214-215,314-325,314-325,314-316,318-320,322-323,322,324-325
+tests/data/simple/debug_asset_selection_portfolio.csv
+  h_e76403a1cd4bf1 1,1,6,6,10,10,15-16,15-16,17-19,17-19
+tests/data/two_outputs/commodity_flows.csv
+  h_e76403a1cd4bf1 530-577,690-691,699,742-744,770-775,782-784,794-796,806-808,1157,1159,1163,1234-1239,1246-1248,1258-1260,1270-1272
+  s_5afddde47aa42c::t_7e95e0cf8615f1 771,783,807
+tests/data/simple_marginal/commodity_flows.csv
+  h_e76403a1cd4bf1 357,394-405
+tests/data/simple_full/commodity_flows.csv
+  h_e76403a1cd4bf1 357,394-405
+tests/data/simple/commodity_flows.csv
+  h_e76403a1cd4bf1 357,394-405
+tests/data/simple_marginal_average/commodity_flows.csv
+  h_e76403a1cd4bf1 357,394-405
+tests/data/simple_mothball/commodity_flows.csv
+  h_e76403a1cd4bf1 357,498-500,504-512,519-545
+tests/data/simple/debug_asset_selection_portfolio_time_slices.csv
+  h_e76403a1cd4bf1 1,1,1,69,69,72,72,72,86,86,89-94,89-94,90-93,97,97,114,114,114,118-127,118-127,119,121-125,129-133,129-133,129-133,135-136,135-136,135-136,138-141,138-141,138-141,143,143,143,155,155,155,174-177,174-177,174-177,187,187,187,206-209,206-209,206-209,206-209,210-241,210-241,210-241,210-241,242-289,242-289,242-289,242-289,298-301,298-301,346-349,346-349
+tests/data/two_outputs/commodity_prices.csv
+  h_e76403a1cd4bf1 178-181,226-229,242-245,338-341,338-341,346-349,350-353,386-389,394-397
+tests/data/two_regions/commodity_flows.csv
+  h_e76403a1cd4bf1 134-145,134-145,142-143,147,147,149,149,151,151,153,153,155,155,155,157,157,266-267,266-267,270-271,270-271,276-277,276-277,446-457,446-457,454-455,674-685,674-685,674-676,678-680,682,684-685
+tests/data/two_regions/commodity_prices.csv
+  h_e76403a1cd4bf1 44,46,49-56,58,61-68,61-67,70,73,81,83-84,86-91,90,93,95-96,98-104,106,109,116,118,121-128,126,128,130,133-139,140,142,145,152,152,154,154,157,157,159,161-164,162-164,163-164,166,166,169-170,169,171,172-176,176,177,178,179-180,181,194,194,196-197,196,199,206,208,209,211,212-214,216-217,230,232,235
+tests/data/simple_tranche_size/assets.csv
+  h_e76403a1cd4bf1 8
+src/simulation/dispatch.rs
+  s_674d94b7e26db3::t_22782e1a97c4d4 178
+  s_1a096aca9a2311::t_a0e350235a2201 201-207
+  s_78c186f8421175::t_4377b220ba2651 8,15
+  h_e76403a1cd4bf1 11
+schemas/input/model.yaml
+  h_e76403a1cd4bf1 60
+  s_934a99b98bc1a6::t_cfd98cf75e78bb 58
+docs/model/dispatch_optimisation.md
+  h_e76403a1cd4bf1 7-9,10,221,251
+  s_934a99b98bc1a6::t_cfd98cf75e78bb 158
+  s_78c186f8421175::t_ab89ddbaffb7f8 11
+src/simulation.rs
+  s_78c186f8421175::t_b2deabc008b3af 204
+  s_78c186f8421175::t_713932a8a51be1 26,204
+  s_f6e10436c60552::t_ea0543252b5a45 212
+  s_f6e10436c60552::t_8652b85f438bab 89
+  h_e76403a1cd4bf1 18-19,18,20,126,128,138-140,158,168,172-173,195-196,198-199,206-207
+  s_2e1dd1bff3094e::t_6ec53bdb93289e 21
+src/simulation/agent/population.rs
+  s_1bf8cc9acbfe6f::t_2283202e7de6e2 30,33,35-36,38-42,45-49,51,53-57,59,62,65,70,76,78-79,81-83,127,184,188,199-200,217,219,232,289,392,404,406,414
+  s_1bf8cc9acbfe6f::t_8a2bff35c1f1d5 11-12,15,28,92,96,97-98,99,100-101,102,105-108,110,114,117,302,405,409
+  s_1bf8cc9acbfe6f::t_13445218b918df 58,60-61,66,68-69
+  s_1bf8cc9acbfe6f::t_8691a9b6f53d80 23,72,77,162-163,173-174
+  s_1bf8cc9acbfe6f::t_4609702382a642 2,8-10
+  s_1bf8cc9acbfe6f::t_275c2e807a2e76 24,27
+  s_1bf8cc9acbfe6f::t_82ba856a462976 71
+  s_1bf8cc9acbfe6f::t_8d3eb656b03789 84-85
+  s_1bf8cc9acbfe6f::t_7bf4f9a9a440b8 119
+  s_1bf8cc9acbfe6f::t_de3925ab62acd4 123-124
+  s_1bf8cc9acbfe6f::t_0c3f8f59cd6732 126
+  s_1bf8cc9acbfe6f::t_28e512136268fa 128
+  s_1bf8cc9acbfe6f::t_d5837e587e3da9 140
+  s_1bf8cc9acbfe6f::t_e3b7c4ebd95fcd 146
+  s_1bf8cc9acbfe6f::t_030aefeb4d5f59 183
+  s_1bf8cc9acbfe6f::t_05e5e8b53a13a1 298
+  s_1bf8cc9acbfe6f::t_76233f8c971763 390-391
+  s_1bf8cc9acbfe6f::t_fe83488064bd42 393-395,401-403
+  s_1bf8cc9acbfe6f::t_ecfc7e89b526f1 407-408
+  s_1bf8cc9acbfe6f::t_f28daea9b3ea15 410-413
+  s_1bf8cc9acbfe6f::t_1677b0ca5973d4 415-416
+  s_4b2144db0d7561::t_089b406cc14599 13-14,16,20,29,31,47,52,54,62,504
+  h_e76403a1cd4bf1 422
+  s_842de538ec446e::t_1f7ea505bcff96 1,3-4,21-22,25-26,32,67,137,139,145,153,154-158,160-161,164,166,170,172,185-187,193-195,197-198,201-203,205-209,211-216,218,227-231,261-264,266-267,271-273,276-278,279-286,288,294,295-297,300-301,305-314,317-328,333-341,343-352,354-357,359-368,370-386,433
+  s_842de538ec446e::t_8afa636fc14608 159,196
+  s_842de538ec446e::t_89c98c3ba5c1f4 329,331-332,342,353,358,389
+  s_842de538ec446e::t_35032a0ce9d450 420
+  s_842de538ec446e::t_ffb44fde1cb175 426
+  s_842de538ec446e::t_1daa6509b11221 165
+  s_842de538ec446e::t_3a08ae214f02b5 489-490
+  s_842de538ec446e::t_95013894972772 265
+  s_842de538ec446e::t_bb519140a4b9fd 44,50,87,90-91,93-95,111-113,116,118,191-192,269-270,292,315-316
+  s_842de538ec446e::t_dd143ff82c0bfe 221,223-226,268,287,417-419,421,423-425,440-443,445-452,454-460,468-472,474-480,481-488,491-501
+  s_842de538ec446e::t_088391738a0cb5 464-467
+  s_842de538ec446e::t_d0cc9bde44feb3 73,80,125,132,134,151,453
+  s_842de538ec446e::t_07e1eb5ca327b9 430-431
+  s_842de538ec446e::t_89d9edf0800502 18,149-150,274-275
+  s_842de538ec446e::t_b6e0de03ccedef 461-463
+src/simulation/agent/population/optimisation.rs
+  s_1bf8cc9acbfe6f::t_13445218b918df 18,20
+  s_1bf8cc9acbfe6f::t_ab45a61c4cad75 9-11
+  s_1bf8cc9acbfe6f::t_87d966380809e2 21
+  h_e76403a1cd4bf1 1-5,13,14,17,19,22,24-26,28-29,32-33,38-41,43-47,52-56,59,64-65,67,71-75,77-78,80,84,87-90,92-93,95,97,99-101,103-116,118,121,126-130,133-135,137-144
+  s_842de538ec446e::t_e142ed031b1775 1,17,19,25,29,40,52,67,80,84-90,92-93,97,99,103,107,110,112-113,116,118,121,126-131,137-144
+  s_842de538ec446e::t_bc343a2c6d86b1 2-5,22,24,26,28,32-33,53-56,59,77,100-101,104-105,114-115,133-135
+  s_842de538ec446e::t_ab9220a2017007 13,38-39,41,43-46,64-65,69-75,78
+  s_842de538ec446e::t_1daa6509b11221 95
+  s_842de538ec446e::t_89d9edf0800502 47
+  s_842de538ec446e::t_84d244c39878ba 106,108-109,111
+tests/data/circularity/assets.csv
+  h_e76403a1cd4bf1 18
+tests/data/simple/debug_asset_selection_population.csv
+  h_e76403a1cd4bf1 1
+tests/data/simple/debug_asset_selection_population_time_slices.csv
+  h_e76403a1cd4bf1 1,34-145
+tests/data/simple_tranche_size/commodity_flows.csv
+  h_e76403a1cd4bf1 385-387,901,903,905
+tests/data/two_outputs/assets.csv
+  h_e76403a1cd4bf1 15-18
+src/input/process/flow.rs
+  s_f6e10436c60552::t_51151cf0ef57cf 445,461
+schemas/input/commodities.yaml
+  s_f6e10436c60552::t_5e8a34ede93deb 41-44,46-47
+  s_f6e10436c60552::t_7bd4b058cee287 40
+src/input/commodity.rs
+  s_f6e10436c60552::t_ea0543252b5a45 214-217
+src/process.rs
+  s_f6e10436c60552::t_51151cf0ef57cf 594,616,638,662,678,695,719,743,1012
+src/optimisation.rs
+  s_78c186f8421175::t_3be1f02d424bf7 1-5,1,2-3,4-5,12-86
+src/simulation/dispatch/constraints.rs
+  s_78c186f8421175::t_08f7d9fcc743eb 558
+  s_1fc435fbb0d98a::t_45660f6ac6f0d4 3
+  h_e76403a1cd4bf1 8
+src/lib.rs
+  h_e76403a1cd4bf1 36
+  s_81418a8f8b8f6a::t_63e26da295e220 31
+src/simulation/agent.rs
+  h_e76403a1cd4bf1 1,4,11,100-120,121,183,185-187,188,230,231-269
+  s_2e1dd1bff3094e::t_faf473e2809ea4 3,5,7,12,150,153-157,159-160,162-173,174-177
+  s_2e1dd1bff3094e::t_84fefa9cd6d5a6 151
+  s_2e1dd1bff3094e::t_de5e13134d128c 8
+  s_2e1dd1bff3094e::t_47cd752b901207 149
+src/simulation/agent/population/constraints.rs
+  h_e76403a1cd4bf1 6
+  s_842de538ec446e::t_a5a500e2f493a8 149,153-154
+  s_842de538ec446e::t_95013894972772 115-118
+  s_842de538ec446e::t_1daa6509b11221 76,103,136
+  s_842de538ec446e::t_1035a75b7ed8a4 1,12,20,23-24,29-35,39,51-53,55-58,74,77,91,104-112,127,130-131,137,141-142
+  s_842de538ec446e::t_bc343a2c6d86b1 14-15,41-42,62,64-67,81-82,102,121,134-135
+src/simulation/agent/population/output.rs
+  h_e76403a1cd4bf1 7
+  s_842de538ec446e::t_1daa6509b11221 121
+  s_842de538ec446e::t_bdf56bfac1d5a6 1,9,14,17,28,40,60-69,72-74,82,89,92-93,104,107,122,125-132,137-139,147-175
+  s_842de538ec446e::t_bc343a2c6d86b1 13,15,19,31,45-49,75-76
+src/simulation/orchestration.rs
+  s_2e1dd1bff3094e::t_faf473e2809ea4 5
+  s_2e1dd1bff3094e::t_b050223d93f7e5 23
+  s_2e1dd1bff3094e::t_4a3af0db994a05 3,170
+  s_2e1dd1bff3094e::t_b98bdbcad5d063 1,6-9,11-22,24-31,32-44,45-55,56-77,78-99,100-122,123-154,156-158,168-169,171-176,177-190,195-200,201-205,206-211,212-223,224-237,238,240-241,244-245,246,248-256,257-259,265-279,280-293,296-297,299-356,358,363-365,371,407-411,427-428,431-435,439-449,450-453,455-456,458-465,466-472,473-478,480-487,493-494,496-561
+  s_2e1dd1bff3094e::t_18e714aebba58f 4
+  s_2e1dd1bff3094e::t_6ec53bdb93289e 562-568,571-572,574-600,602,604-608,616-619,626,628-630,633,646,666,668,670-672,675-676,684-694,696-699
+  h_e76403a1cd4bf1 155,191-192,239,242-243,247,260-262,263,264,294-295,298,454,479,488-489,490,491-492,495
+src/simulation/agent/costs.rs
+  s_378dcf4051c8b4::t_4c2e179fd6413b 2-33
+docs/model/time.md
+  h_e76403a1cd4bf1 77
+src/cli.rs
+  h_e76403a1cd4bf1 219
+  s_81418a8f8b8f6a::t_12602cab9f80e8 3-4,278-279,281
+src/simulation/agent/population/metrics.rs
+  s_842de538ec446e::t_b465716ab3122d 1,3,14-19,24,26,28,32-34,43,57,59,64
+  s_842de538ec446e::t_ab9220a2017007 6,27
+  s_842de538ec446e::t_89d9edf0800502 2
+  s_842de538ec446e::t_bc343a2c6d86b1 10,12,23,39,41-42,52-55
+  s_842de538ec446e::t_1daa6509b11221 44,46-49
+examples/muse1_default/agents.csv
+  h_e76403a1cd4bf1 1-4
+examples/circularity/agents.csv
+  h_e76403a1cd4bf1 1-8
+examples/two_outputs/agents.csv
+  h_e76403a1cd4bf1 1-8
+examples/simple/agents.csv
+  h_e76403a1cd4bf1 1-5
+examples/missing_commodity/agents.csv
+  h_e76403a1cd4bf1 1-7
+examples/two_regions/agents.csv
+  h_e76403a1cd4bf1 1-4
+src/input/process/investment_constraints.rs
+  s_e9f319fdfdf5ba::t_f1ccd83eee47ca 25
+schemas/input/process_investment_constraints.yaml
+  s_e9f319fdfdf5ba::t_61d5ceafe25708 6-8
+src/graph2.rs
+  s_81418a8f8b8f6a::t_12602cab9f80e8 254-255,267
+  s_81418a8f8b8f6a::t_011e43f75096d5 53,104,112-143,167,180-247,253
+  s_81418a8f8b8f6a::t_ef3c6f0ccee45e 175
+  h_e76403a1cd4bf1 63,68-69
+  s_81418a8f8b8f6a::t_e75e619df3713d 66,74,77-78,249,269,276,282-389,394,400-408,410-417,424-426,433-447,449-450
+  s_81418a8f8b8f6a::t_2f9c8c97e61498 105-111
+  s_81418a8f8b8f6a::t_b06d67285a03db 50,80,84-87,89-96,100-102,144,155,173-174,176-178,250,271,280,395-399,418-423,451
+  s_81418a8f8b8f6a::t_bd3697bc55e409 98,156,163
+  s_81418a8f8b8f6a::t_99c8f2b9f57bc1 261-266
+  s_81418a8f8b8f6a::t_51aacda31f31ed 2-46
+  s_81418a8f8b8f6a::t_bf7badb254d0ba 427-432,448
+  s_81418a8f8b8f6a::t_036687bcb0ea03 162,392-393,409
+  s_81418a8f8b8f6a::t_0a0e5af1bd3752 82-83,88,97,99,147-154,159-161,168-171
+  s_81418a8f8b8f6a::t_18241d90d77468 281
+  s_81418a8f8b8f6a::t_f42b4ba8d723b2 1,47-49,51-52,54-62,64-65,67,70-73,75-76,79,81,103,145-146,157-158,164-166,172,179,248,251-252,256-260,268,270,272-275,277-279,390-391
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e99e70ec157479ee2f7aee5d89e16923466623ea",
+  "prompts": {},
+  "humans": {
+    "h_e76403a1cd4bf1": {
+      "author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    }
+  },
+  "sessions": {
+    "s_135dd534e72d7a": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "4bd373c3-aa68-4848-a5da-06ee538826c5",
+        "model": "unknown"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    },
+    "s_1a096aca9a2311": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "b6ebcb22-4f13-45dc-b05e-f8f7a7811c23",
+        "model": "unknown"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    },
+    "s_1bf8cc9acbfe6f": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "73b4aeac-6bfe-4f55-9866-728f1dd22697",
+        "model": "unknown"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    },
+    "s_1fc435fbb0d98a": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "f6a9e994-ef3e-481f-8c5e-09b51db38c6b",
+        "model": "unknown"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    },
+    "s_26f4484545d7de": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "fe5ab2d6-9351-4fe6-95df-0fa109203379",
+        "model": "unknown"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    },
+    "s_2e1dd1bff3094e": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "f2448d80-6486-4588-9bef-ff56badf2822",
+        "model": "unknown"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    },
+    "s_30df774c9b18fd": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "0faa7414-583e-44c3-9a53-15bb5cb75e1e",
+        "model": "unknown"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    },
+    "s_378dcf4051c8b4": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "f229d325-7dd3-48ec-8fec-2de861b4b945",
+        "model": "unknown"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    },
+    "s_40627939b0c900": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "04767eb1-4f15-414b-9831-9bd40a515321",
+        "model": "unknown"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    },
+    "s_4b2144db0d7561": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "a70edc17-3ec3-41b4-87c4-3f4a905c3424",
+        "model": "unknown"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    },
+    "s_4df199bad86683": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "7e005898-bca9-4684-8e02-c7e74876b0a9",
+        "model": "unknown"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    },
+    "s_5a8ab3438e6345": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "d3aad83e-e07e-47ab-86ff-9a9881916a05",
+        "model": "claude-sonnet-5.5"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    },
+    "s_5afddde47aa42c": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "7fe77d3e-6a2e-4d4b-b794-4a1621c12740",
+        "model": "unknown"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    },
+    "s_674d94b7e26db3": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "f460d7c6-5d40-44cc-a28a-323c3b2f6cbe",
+        "model": "unknown"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    },
+    "s_6fc1e99d5da531": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "87fcd9e7-e714-4bd2-9286-6c9baacf2500",
+        "model": "claude-opus-5.5"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    },
+    "s_74a80dff1d140e": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "62d4171b-3264-4d03-9c80-f3b64fbd0c7e",
+        "model": "unknown"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    },
+    "s_7589638656404e": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "940c2a1e-09e7-4068-a537-5fd990d1b382",
+        "model": "unknown"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    },
+    "s_78c186f8421175": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "b8a98517-bdb8-4b70-8745-e8b71e33a649",
+        "model": "unknown"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    },
+    "s_81418a8f8b8f6a": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "d07cb528-83f5-47a1-964d-75e839a35f35",
+        "model": "unknown"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    },
+    "s_83fb8d859a105f": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "c9fc9f21-6a0c-4fa8-86db-7d3a60de716a",
+        "model": "unknown"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    },
+    "s_841256e43f69ae": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "707e0f0d-ae5a-44a4-855a-480539d78c4f",
+        "model": "unknown"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    },
+    "s_842de538ec446e": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "623e578b-9a22-466c-a12b-916c16424cb2",
+        "model": "unknown"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    },
+    "s_8631bd4610aac6": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "f248835c-5a71-4d76-8c77-ce33d1354bf8",
+        "model": "unknown"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    },
+    "s_87c5e8dae63a5a": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "4800f15a-8b1c-45c2-ba34-1ccb904fd2a1",
+        "model": "unknown"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    },
+    "s_8fa0adb092a65a": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "46b6e744-7344-41b6-8fc9-784207c0847c",
+        "model": "unknown"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    },
+    "s_90ffe2d195b684": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "b77935ef-f4ec-49a5-aa8c-197e0242b872",
+        "model": "unknown"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    },
+    "s_934a99b98bc1a6": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "9cb1852f-4c45-4bb7-9cd5-275580dec4fd",
+        "model": "unknown"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    },
+    "s_99af4196b18650": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "458dd827-f488-4225-9ee6-7ae45ea4175b",
+        "model": "unknown"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    },
+    "s_9c82011db8f22b": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "ca163686-6d41-4dad-b5ca-6ff7e89590ab",
+        "model": "unknown"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    },
+    "s_a558acceac4de2": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "a7a3b829-44b6-48e1-8fa1-3e7b9e5366d3",
+        "model": "unknown"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    },
+    "s_c5245ca3f71151": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "6c2c7d2f-7342-4d80-8789-8b0772f77f6e",
+        "model": "unknown"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    },
+    "s_ccce7bde008f77": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "0f4adb5b-b280-4497-ac13-59e09e69b190",
+        "model": "unknown"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    },
+    "s_ce5d0280a6de2a": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "f9e6c835-b5b6-4143-8b33-ffceffffae10",
+        "model": "unknown"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    },
+    "s_cf4080527ce1cc": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "65fe1d9d-0e20-4e28-bafe-99fbbd8a8f14",
+        "model": "unknown"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    },
+    "s_d51226cfb43933": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "3b96ce0e-7b0f-40de-baf1-dbfbd73d7668",
+        "model": "unknown"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    },
+    "s_d543ed7440a2cc": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "e94db48b-2315-4d11-8f92-98651378b416",
+        "model": "unknown"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    },
+    "s_d58742058dffa4": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "d5239cc2-0fbb-452e-bdb3-81eedb3de46e",
+        "model": "unknown"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    },
+    "s_d6a9f5fb1e2597": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "a34e1336-811f-4e4f-ad47-f9d05682fd54",
+        "model": "unknown"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    },
+    "s_dd968c08c6a707": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "ad519f0a-26b2-41c8-8f3c-dcfc1d0961b8",
+        "model": "unknown"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    },
+    "s_e3618010bfe6e6": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "8bd37d8a-eb51-4605-8b07-75765390502c",
+        "model": "unknown"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    },
+    "s_e9f319fdfdf5ba": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "5f234c9f-6449-47d2-b3ca-463d647c4c86",
+        "model": "unknown"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    },
+    "s_ebaf67aff77f9b": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "4b3b637d-2812-4cef-a9c2-2b9e973a6103",
+        "model": "unknown"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    },
+    "s_ec6102e006e663": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "a9c4ee03-97a7-42ea-b475-77913957a93d",
+        "model": "unknown"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    },
+    "s_f286642193c3e7": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "14a6bd35-b2dd-41e1-9498-4bcd0876246e",
+        "model": "unknown"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    },
+    "s_f4fbc6955af8aa": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "9baca13d-6cea-4e37-9a4d-884f55dd1426",
+        "model": "unknown"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    },
+    "s_f6e10436c60552": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "fc44beee-7883-4688-b66b-88910cab66b0",
+        "model": "claude-sonnet-5.5"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    },
+    "s_f828466d789f1a": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "36103a22-1e09-4866-80b5-7b7d7b863df9",
+        "model": "unknown"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    }
+  }
+}
