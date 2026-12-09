@@ -1,0 +1,14 @@
+src/simulation/dispatch/constraints.rs
+  h_e76403a1cd4bf1 9,110-111,553-642
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "8fdf98830c73a5764a0b4902c13a70e9d7859c59",
+  "prompts": {},
+  "humans": {
+    "h_e76403a1cd4bf1": {
+      "author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    }
+  }
+}
