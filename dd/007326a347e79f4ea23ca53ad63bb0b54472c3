@@ -1,0 +1,22 @@
+src/simulation/prices.rs
+  s_9f9048d92bcf96::t_017403e6138d0d 1441-1467
+  s_9f9048d92bcf96::t_575645e3bbb311 494-495
+  s_9f9048d92bcf96::t_b20b47297b66c4 508-511,513-515
+  s_9f9048d92bcf96::t_d905c1f23cede7 1440
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "dd007326a347e79f4ea23ca53ad63bb0b54472c3",
+  "prompts": {},
+  "sessions": {
+    "s_9f9048d92bcf96": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "e675ef2a-9f9b-46d5-a615-a4a56ff3e955",
+        "model": "unknown"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    }
+  }
+}
