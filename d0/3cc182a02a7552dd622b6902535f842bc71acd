@@ -1,0 +1,28 @@
+docs/release_notes/upcoming.md
+  s_c9e1c43a601991::t_e41650f828f8aa 36-37
+src/simulation.rs
+  s_c9e1c43a601991::t_c2a7b4dc056a78 77
+  s_c9e1c43a601991::t_222f6eecb61bd2 14,51-57,59-76,78-81,178-180
+  h_e76403a1cd4bf1 58
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "d03cc182a02a7552dd622b6902535f842bc71acd",
+  "prompts": {},
+  "humans": {
+    "h_e76403a1cd4bf1": {
+      "author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    }
+  },
+  "sessions": {
+    "s_c9e1c43a601991": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "8b769086-c74e-4078-8fdf-3299ece031a7",
+        "model": "unknown"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    }
+  }
+}
