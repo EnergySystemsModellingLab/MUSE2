@@ -5,12 +5,13 @@ use crate::process::{FlowDirection, Process, ProcessFlow, ProcessID, ProcessMap}
 use crate::region::RegionID;
 use anyhow::{Result, anyhow};
 use indexmap::IndexMap;
-use itertools::iproduct;
-use petgraph::Directed;
+use itertools::{Itertools, iproduct};
 use petgraph::algo::toposort;
 use petgraph::dot::Dot;
-use petgraph::graph::{EdgeReference, Graph};
+use petgraph::graph::{EdgeReference, Graph, NodeIndex};
+use petgraph::{Directed, Direction};
 use std::collections::{HashMap, HashSet};
+use std::fmt::Display;
 use std::fs::File;
 use std::io::Write as IoWrite;
 use std::path::Path;
@@ -42,6 +43,24 @@ pub enum GraphEdge {
     /// A secondary flow of a process installed in the given region for an agent.
     #[display("{_0} | {_1} | {_2}")]
     Secondary(ProcessID, RegionID, AgentID),
+}
+
+/// Represents a set of agents which are solved together.
+#[derive(PartialEq, Debug, Clone, Eq)]
+pub enum AgentSet {
+    /// A single agent
+    Single(AgentID),
+    /// A layer of independent [`AgentSet`]s
+    Layer(Vec<AgentSet>),
+}
+
+impl Display for AgentSet {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            AgentSet::Single(agent_id) => write!(f, "{agent_id}"),
+            AgentSet::Layer(sets) => write!(f, "[{}]", sets.iter().join(", ")),
+        }
+    }
 }
 
 /// Helper function to return a possible flow operating in the requested year
@@ -215,20 +234,76 @@ pub fn build_agent_graphs_for_model(
         .collect()
 }
 
-/// Returns agents in downstream-first topological order.
+/// Determines the order in which agents should be solved, grouped into layers.
 ///
-/// `Source` and `Sink` nodes participate in sorting but are omitted from the result.
+/// Steps:
+/// 1. Remove `Source` and `Sink` nodes, which are not agents.
+/// 2. Perform a topological sort on the remaining agents.
+/// 3. Compute layers based on the topological order, grouping independent agents into
+///    `AgentSet::Layer`s (see [`compute_layers`]).
+///
+/// # Returns
+///
+/// A Vec of `AgentSet`s in the order they should be solved, with downstream agents first.
 /// Returns an error if the graph contains a cycle.
-pub fn downstream_first_topological_order(graph: &AgentGraph) -> Result<Vec<AgentID>> {
-    let order = toposort(graph, None).map_err(|_| anyhow!("Agent graph contains a cycle"))?;
-    Ok(order
-        .into_iter()
-        .rev()
-        .filter_map(|node| match &graph[node] {
+pub fn solve_agent_order(graph: &AgentGraph) -> Result<Vec<AgentSet>> {
+    // Keep only agents; each node's weight is its agent ID
+    let agent_graph = graph.filter_map(
+        |_, node| match node {
             AgentGraphNode::Agent(agent_id) => Some(agent_id.clone()),
             AgentGraphNode::Source | AgentGraphNode::Sink => None,
+        },
+        |_, _| Some(()),
+    );
+
+    let order =
+        toposort(&agent_graph, None).map_err(|_| anyhow!("Agent graph contains a cycle"))?;
+    Ok(compute_layers(&agent_graph, &order))
+}
+
+/// Compute layers of agents from the topological order
+///
+/// The rank of each agent is the length of the longest path from any root agent to it. Agents with
+/// the same rank are independent and can be solved together, so they are grouped into an
+/// `AgentSet::Layer`. Ranks are returned from highest (leaf agents) to lowest (root agents). An
+/// agent alone in its rank remains an `AgentSet::Single`.
+///
+/// # Arguments
+///
+/// * `graph` - A graph of agents with no cycles
+/// * `order` - The topological order of the graph nodes, computed using `petgraph::algo::toposort`
+fn compute_layers(graph: &Graph<AgentID, (), Directed>, order: &[NodeIndex]) -> Vec<AgentSet> {
+    // Update the rank of each node's successors to be at least one more than its own, traversing
+    // in topological order so that its rank is final by the time it is visited
+    let mut ranks = vec![0; graph.node_count()];
+    for &node in order {
+        let rank = ranks[node.index()];
+        for successor in graph.neighbors_directed(node, Direction::Outgoing) {
+            let successor_rank = &mut ranks[successor.index()];
+            *successor_rank = (*successor_rank).max(rank + 1);
+        }
+    }
+
+    // Group agents by rank, keeping the order in which they appear in the graph within each rank
+    let max_rank = ranks.iter().copied().max().unwrap_or(0);
+    let mut groups = vec![Vec::new(); max_rank + 1];
+    for node in graph.node_indices() {
+        groups[ranks[node.index()]].push(AgentSet::Single(graph[node].clone()));
+    }
+
+    // Ranks are contiguous, so only an empty graph produces an empty group
+    groups
+        .into_iter()
+        .rev()
+        .filter(|group| !group.is_empty())
+        .map(|mut group| {
+            if group.len() == 1 {
+                group.remove(0)
+            } else {
+                AgentSet::Layer(group)
+            }
         })
-        .collect())
+        .collect()
 }
 
 /// Gets custom DOT attributes for edges in an agent graph.
@@ -268,8 +343,8 @@ mod tests {
     use crate::process::{FlowType, ProcessFlow};
     use crate::units::{ActivityPerCapacity, Dimensionless, FlowPerActivity, MoneyPerFlow};
     use indexmap::{IndexSet, indexmap};
-    use petgraph::graph::NodeIndex;
     use petgraph::visit::EdgeRef;
+    use rstest::rstest;
 
     fn commodity(id: &str) -> Arc<Commodity> {
         let mut commodity = svd_commodity();
@@ -515,58 +590,57 @@ mod tests {
         ));
     }
 
-    #[test]
-    fn downstream_first_order_reverses_topological_order() {
+    /// Create an agent graph from `(input, output)` edges. The names `SOURCE` and `SINK` refer to
+    /// the corresponding special nodes; all other names are agents.
+    fn agent_graph(edges: &[(&str, &str)]) -> AgentGraph {
         let mut graph = AgentGraph::new();
-        let source = graph.add_node(AgentGraphNode::Source);
-        let agent1 = graph.add_node(AgentGraphNode::Agent("agent1".into()));
-        let agent2 = graph.add_node(AgentGraphNode::Agent("agent2".into()));
-        let sink = graph.add_node(AgentGraphNode::Sink);
-        graph.add_edge(
-            source,
-            agent1,
-            GraphEdge::Primary("process1".into(), "GBR".into(), "agent1".into()),
-        );
-        graph.add_edge(
-            agent1,
-            agent2,
-            GraphEdge::Primary("process2".into(), "GBR".into(), "agent2".into()),
-        );
-        graph.add_edge(
-            agent2,
-            sink,
-            GraphEdge::Primary("process3".into(), "GBR".into(), "agent2".into()),
-        );
+        for &(input, output) in edges {
+            let [source, target] = [input, output].map(|name| {
+                let node = match name {
+                    "SOURCE" => AgentGraphNode::Source,
+                    "SINK" => AgentGraphNode::Sink,
+                    _ => AgentGraphNode::Agent(name.into()),
+                };
+                graph
+                    .node_indices()
+                    .find(|&idx| graph[idx] == node)
+                    .unwrap_or_else(|| graph.add_node(node))
+            });
+            let process_id = format!("{input}_to_{output}");
+            graph.add_edge(
+                source,
+                target,
+                GraphEdge::Primary(process_id.into(), "GBR".into(), "agent".into()),
+            );
+        }
+        graph
+    }
 
-        let order = downstream_first_topological_order(&graph)
+    #[rstest]
+    #[case::linear(&[("a", "b"), ("b", "c")], &["c", "b", "a"])]
+    #[case::diamond(&[("a", "b"), ("a", "c"), ("b", "d"), ("c", "d")], &["d", "[b, c]", "a"])]
+    #[case::disconnected(&[("a", "b"), ("c", "d")], &["[b, d]", "[a, c]"])]
+    #[case::uneven_branches(&[("a", "b"), ("b", "c"), ("a", "c"), ("d", "c")], &["c", "b", "[a, d]"])]
+    #[case::parallel_edges(&[("a", "b"), ("a", "b")], &["b", "a"])]
+    #[case::source_and_sink(&[("SOURCE", "a"), ("a", "b"), ("b", "SINK")], &["b", "a"])]
+    #[case::source_and_sink_do_not_add_ranks(
+        &[("SOURCE", "a"), ("SOURCE", "b"), ("b", "SINK"), ("c", "SINK")],
+        &["[a, b, c]"]
+    )]
+    fn solve_agent_order_layers(#[case] edges: &[(&str, &str)], #[case] expected: &[&str]) {
+        let order = solve_agent_order(&agent_graph(edges))
             .unwrap()
             .iter()
             .map(ToString::to_string)
             .collect::<Vec<_>>();
-
-        assert_eq!(order, ["agent2", "agent1"]);
+        assert_eq!(order, expected);
     }
 
     #[test]
-    fn downstream_first_order_errors_on_cycles() {
-        let mut graph = AgentGraph::new();
-        let agent1 = graph.add_node(AgentGraphNode::Agent("agent1".into()));
-        let agent2 = graph.add_node(AgentGraphNode::Agent("agent2".into()));
-        graph.add_edge(
-            agent1,
-            agent2,
-            GraphEdge::Primary("process1".into(), "GBR".into(), "agent1".into()),
-        );
-        graph.add_edge(
-            agent2,
-            agent1,
-            GraphEdge::Primary("process2".into(), "GBR".into(), "agent2".into()),
-        );
-
+    fn solve_agent_order_errors_on_cycles() {
+        let graph = agent_graph(&[("a", "b"), ("b", "a")]);
         assert_eq!(
-            downstream_first_topological_order(&graph)
-                .unwrap_err()
-                .to_string(),
+            solve_agent_order(&graph).unwrap_err().to_string(),
             "Agent graph contains a cycle"
         );
     }
