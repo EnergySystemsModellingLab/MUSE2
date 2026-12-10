@@ -1,7 +1,7 @@
 //! Module for creating and analysing agent-to-agent commodity flow graphs
 use crate::agent::{AgentID, AgentMap};
 use crate::commodity::CommodityID;
-use crate::graph::ordering::{compute_layers, order_scc_nodes};
+use crate::graph::ordering::{compute_layers, feedback_edges, order_scc_nodes};
 use crate::process::{FlowDirection, Process, ProcessFlow, ProcessID, ProcessMap};
 use crate::region::RegionID;
 use anyhow::{Context, Result};
@@ -322,16 +322,9 @@ fn find_feedback_processes(
     graph: &AgentGraph,
     scc: &[NodeIndex],
 ) -> IndexSet<(ProcessID, RegionID, AgentID)> {
-    scc.iter()
-        .enumerate()
-        // Get edges into each agent from agents earlier in the order
-        .flat_map(|(i, &idx)| {
-            graph
-                .edges_directed(idx, Direction::Incoming)
-                .filter(move |edge| scc[..i].contains(&edge.source()))
-        })
+    feedback_edges(graph, scc)
         // Keep the primary processes
-        .filter_map(|edge| match edge.weight() {
+        .filter_map(|edge| match edge {
             GraphEdge::Primary(process_id, region_id, agent_id) => {
                 Some((process_id.clone(), region_id.clone(), agent_id.clone()))
             }

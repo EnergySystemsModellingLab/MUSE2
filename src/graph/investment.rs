@@ -1,5 +1,5 @@
 //! Module for solving the investment order of commodities
-use super::ordering::{compute_layers, order_scc_nodes};
+use super::ordering::{compute_layers, feedback_edges, order_scc_nodes};
 use super::{CommoditiesGraph, GraphEdge, GraphNode};
 use crate::commodity::{CommodityMap, CommodityType};
 use crate::process::ProcessID;
@@ -111,16 +111,9 @@ fn find_feedback_processes(
     graph: &CommoditiesGraph,
     scc: &[NodeIndex],
 ) -> IndexSet<(ProcessID, RegionID)> {
-    scc.iter()
-        .enumerate()
-        // Get edges into each market from markets earlier in the order
-        .flat_map(|(i, &idx)| {
-            graph
-                .edges_directed(idx, Direction::Incoming)
-                .filter(move |edge| scc[..i].contains(&edge.source()))
-        })
+    feedback_edges(graph, scc)
         // Keep the processes for which these are primary outputs
-        .filter_map(|edge| match edge.weight() {
+        .filter_map(|edge| match edge {
             GraphEdge::Primary(process_id, region_id) => {
                 Some((process_id.clone(), region_id.clone()))
             }
