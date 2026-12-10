@@ -1,5 +1,5 @@
 //! Module for solving the investment order of commodities
-use super::ordering::order_scc_nodes;
+use super::ordering::{compute_layers, order_scc_nodes};
 use super::{CommoditiesGraph, GraphEdge, GraphNode};
 use crate::commodity::{CommodityMap, CommodityType};
 use crate::process::ProcessID;
@@ -7,15 +7,11 @@ use crate::region::RegionID;
 use crate::simulation::market::MarketSet;
 use anyhow::{Context, Result};
 use indexmap::{IndexMap, IndexSet};
+use petgraph::Direction;
 use petgraph::algo::{condensation, toposort};
-use petgraph::graph::Graph;
 use petgraph::prelude::NodeIndex;
 use petgraph::visit::EdgeRef;
-use petgraph::{Directed, Direction};
 use std::collections::HashMap;
-
-/// A graph of the market sets to invest in, with no cycles
-type InvestmentGraph = Graph<MarketSet, GraphEdge, Directed>;
 
 /// Analyse a commodity graph to determine the order in which investment decisions should be made.
 ///
@@ -66,7 +62,7 @@ fn solve_investment_order(
     let order = toposort(&investment_graph, None).unwrap();
 
     // Compute layers for investment
-    Ok(compute_layers(&investment_graph, &order))
+    Ok(compute_layers(&investment_graph, &order, MarketSet::Layer))
 }
 
 /// Whether a commodity graph node is an SVD/SED commodity (i.e. one that is invested in)
@@ -324,91 +320,6 @@ fn order_scc(
     scc.copy_from_slice(&ordered);
 
     Ok(())
-}
-
-/// Compute layers of market sets from the topological order
-///
-/// This function works by computing the rank of each node in the graph based on the longest path
-/// from any root node to that node. Any nodes with the same rank are independent and can be solved
-/// in parallel. Nodes with different rank must be solved in order from highest rank (leaf nodes)
-/// to lowest rank (root nodes).
-///
-/// This function computes the ranks of each node, groups nodes by rank, and then produces a final
-/// ordered Vec of `MarketSet`s which gives the order in which to solve the investment decisions.
-///
-/// Market sets with the same rank (i.e., can be solved in parallel) are grouped into
-/// `MarketSet::Layer`. Market sets that are alone in their rank remain as-is (i.e. either
-/// `Single` or `Cycle`). `Layer`s can contain a mix of `Single` and `Cycle` market sets.
-///
-/// For example, given the following graph:
-///
-/// ```text
-///     A
-///    / \
-///   B   C
-///  / \   \
-/// D   E   F
-/// ```
-///
-/// Rank 0: A -> `MarketSet::Single`
-/// Rank 1: B, C -> `MarketSet::Layer`
-/// Rank 2: D, E, F -> `MarketSet::Layer`
-///
-/// These are returned as a `Vec<MarketSet>` from highest rank to lowest (i.e. the D, E, F layer
-/// first, then the B, C layer, then the singleton A).
-///
-/// Arguments:
-/// * `graph` - The investment graph. Any cycles in the graph MUST have already been compressed.
-///   This will be necessary anyway as computing a topological sort to obtain the `order` requires
-///   an acyclic graph.
-/// * `order` - The topological order of the graph nodes. Computed using `petgraph::algo::toposort`.
-///
-/// Returns:
-/// A Vec of `MarketSet`s in the order they should be solved, with independent sets grouped into
-/// `MarketSet::Layer`s.
-fn compute_layers(graph: &InvestmentGraph, order: &[NodeIndex]) -> Vec<MarketSet> {
-    // Initialize all ranks to 0
-    let mut ranks: HashMap<_, usize> = graph.node_indices().map(|n| (n, 0)).collect();
-
-    // Calculate the rank of each node by traversing in topological order
-    // The algorithm works by iterating through each node in topological order and updating the ranks
-    // of its neighbors to be at least one more than the current node's rank.
-    for &u in order {
-        let current_rank = ranks[&u];
-        for v in graph.neighbors_directed(u, Direction::Outgoing) {
-            if let Some(r) = ranks.get_mut(&v) {
-                *r = (*r).max(current_rank + 1);
-            }
-        }
-    }
-
-    // Group nodes by rank
-    let max_rank = ranks.values().copied().max().unwrap_or(0);
-    let mut groups: Vec<Vec<MarketSet>> = vec![Vec::new(); max_rank + 1];
-    for node_idx in order {
-        let rank = ranks[node_idx];
-        let w = graph.node_weight(*node_idx).unwrap().clone();
-        groups[rank].push(w);
-    }
-
-    // Produce final ordered Vec<MarketSet>: ranks descending (leaf-first),
-    // compressing equal-rank nodes into an MarketSet::Layer.
-    let mut result = Vec::new();
-    for mut items in groups.into_iter().rev() {
-        if items.is_empty() {
-            unreachable!("Should be no gaps in the ranking")
-        }
-        // If only one MarketSet in the group, we do not need to compress into a layer, so just
-        // push the single item (this item may be a `Single` or `Cycle`).
-        if items.len() == 1 {
-            result.push(items.remove(0));
-        // Otherwise, create a layer. The items within the layer may be a mix of `Single` or `Cycle`.
-        } else {
-            result.push(MarketSet::Layer(items));
-        }
-    }
-
-    result
 }
 
 /// Determine investment ordering for each year

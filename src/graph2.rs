@@ -1,7 +1,7 @@
 //! Module for creating and analysing agent-to-agent commodity flow graphs
 use crate::agent::{AgentID, AgentMap};
 use crate::commodity::CommodityID;
-use crate::graph::ordering::order_scc_nodes;
+use crate::graph::ordering::{compute_layers, order_scc_nodes};
 use crate::process::{FlowDirection, Process, ProcessFlow, ProcessID, ProcessMap};
 use crate::region::RegionID;
 use anyhow::{Context, Result};
@@ -286,7 +286,7 @@ pub fn solve_agent_order(graph: &AgentGraph) -> Result<Vec<AgentSet>> {
     // have been condensed
     let order = toposort(&agent_set_graph, None).unwrap();
 
-    Ok(compute_layers(&agent_set_graph, &order))
+    Ok(compute_layers(&agent_set_graph, &order, AgentSet::Layer))
 }
 
 /// Get the ID of the agent at a node of the agent graph
@@ -426,55 +426,6 @@ fn order_scc(graph: &AgentGraph, scc: &mut [NodeIndex]) -> Result<()> {
     scc.copy_from_slice(&ordered);
 
     Ok(())
-}
-
-/// Compute layers of agent sets from the topological order
-///
-/// The rank of each set is the length of the longest path from any root set to it. Sets with the
-/// same rank are independent and can be solved together, so they are grouped into an
-/// `AgentSet::Layer`. Ranks are returned from highest (leaf sets) to lowest (root sets). A set
-/// alone in its rank is left as is (i.e. `Single` or `Cycle`).
-///
-/// # Arguments
-///
-/// * `graph` - A graph of agent sets with no cycles. Any cycles MUST have already been condensed.
-/// * `order` - The topological order of the graph nodes, computed using `petgraph::algo::toposort`
-fn compute_layers(
-    graph: &Graph<AgentSet, GraphEdge, Directed>,
-    order: &[NodeIndex],
-) -> Vec<AgentSet> {
-    // Update the rank of each node's successors to be at least one more than its own, traversing
-    // in topological order so that its rank is final by the time it is visited
-    let mut ranks = vec![0; graph.node_count()];
-    for &node in order {
-        let rank = ranks[node.index()];
-        for successor in graph.neighbors_directed(node, Direction::Outgoing) {
-            let successor_rank = &mut ranks[successor.index()];
-            *successor_rank = (*successor_rank).max(rank + 1);
-        }
-    }
-
-    // Group sets by rank. `condensation` returns components in reverse of the order they were
-    // discovered in, so reverse to keep sets in the same order as in the agent graph.
-    let max_rank = ranks.iter().copied().max().unwrap_or(0);
-    let mut groups = vec![Vec::new(); max_rank + 1];
-    for node in graph.node_indices().rev() {
-        groups[ranks[node.index()]].push(graph[node].clone());
-    }
-
-    // Ranks are contiguous, so only an empty graph produces an empty group
-    groups
-        .into_iter()
-        .rev()
-        .filter(|group| !group.is_empty())
-        .map(|mut group| {
-            if group.len() == 1 {
-                group.remove(0)
-            } else {
-                AgentSet::Layer(group)
-            }
-        })
-        .collect()
 }
 
 /// Gets custom DOT attributes for edges in an agent graph.
