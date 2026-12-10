@@ -1,6 +1,6 @@
 //! Command-line interface for the MUSE2 simulation.
 use crate::graph::save_commodity_graphs_for_model;
-use crate::graph2::{downstream_first_topological_order, save_agent_graphs_for_model};
+use crate::graph2::{save_agent_graphs_for_model, solve_agent_order};
 use crate::input::{load_graphs, load_model};
 use crate::log::{self, SetLogger};
 use crate::output::{copy_input_files, create_output_directory, get_graphs_dir, get_output_dir};
@@ -278,7 +278,7 @@ pub fn handle_save_graphs_command(model_path: &Path, opts: &GraphOpts) -> Result
     let (commodity_graphs, agent_graphs) =
         load_graphs(model_path).context("Failed to build graphs.")?;
     for (year, graph) in &agent_graphs {
-        let order = downstream_first_topological_order(graph)
+        let order = solve_agent_order(graph)
             .with_context(|| format!("Failed to sort agent graph for year {year}"))?;
         let order = order
             .iter()
