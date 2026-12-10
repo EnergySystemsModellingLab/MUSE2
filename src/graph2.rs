@@ -260,7 +260,7 @@ pub fn build_agent_graphs_for_model(
 /// Steps:
 /// 1. Remove `Source` and `Sink` nodes, which are not agents.
 /// 2. Condense strongly connected components (cycles between agents) into single nodes, and order
-///    the agents within each one (see [`order_scc`]). These become `AgentSet::Cycle`s.
+///    the agents within each one (see `order_scc`). These become `AgentSet::Cycle`s.
 /// 3. Perform a topological sort on the condensed graph.
 /// 4. Compute layers based on the topological order, grouping independent sets into
 ///    `AgentSet::Layer`s (see [`compute_layers`]).
@@ -297,6 +297,20 @@ pub fn solve_agent_order(graph: &AgentGraph) -> Result<Vec<AgentSet>> {
     let order = toposort(&agent_set_graph, None).unwrap();
 
     Ok(compute_layers(&agent_set_graph, &order, AgentSet::Layer))
+}
+
+/// Solves the agent order for each year, given the agent graphs
+pub fn solve_agent_order_for_model(
+    agent_graphs: &IndexMap<u32, AgentGraph>,
+) -> Result<HashMap<u32, Vec<AgentSet>>> {
+    agent_graphs
+        .iter()
+        .map(|(&year, graph)| {
+            let order = solve_agent_order(graph)
+                .with_context(|| format!("Could not solve agent order for year {year}"))?;
+            Ok((year, order))
+        })
+        .collect()
 }
 
 /// Get the agent and region at a node of the agent graph

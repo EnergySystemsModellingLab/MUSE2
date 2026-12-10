@@ -1686,6 +1686,7 @@ mod tests {
             regions: RegionMap::default(),
             user_assets: Vec::new(),
             investment_order: HashMap::new(),
+            agent_order: HashMap::new(),
         };
         let mut previous = PriceMap::default();
         if let Some(price) = previous_price {

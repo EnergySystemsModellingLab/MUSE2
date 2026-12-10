@@ -2,7 +2,7 @@
 use crate::graph::investment::solve_investment_order_for_model;
 use crate::graph::validate::validate_commodity_graphs_for_model;
 use crate::graph::{CommoditiesGraph, build_commodity_graphs_for_model};
-use crate::graph2::{AgentGraph, build_agent_graphs_for_model};
+use crate::graph2::{AgentGraph, build_agent_graphs_for_model, solve_agent_order_for_model};
 use crate::id::{HasID, ID};
 use crate::model::{Model, ModelParameters};
 use crate::units::UnitType;
@@ -307,6 +307,10 @@ pub fn load_model<P: AsRef<Path>>(model_dir: P) -> Result<Model> {
     let investment_order =
         solve_investment_order_for_model(&commodity_graphs, &commodities, years)?;
 
+    // Solve the order in which agents are solved for each year
+    let agent_graphs = build_agent_graphs_for_model(&processes, &agents, years);
+    let agent_order = solve_agent_order_for_model(&agent_graphs)?;
+
     let model_path = model_dir
         .as_ref()
         .canonicalize()
@@ -321,6 +325,7 @@ pub fn load_model<P: AsRef<Path>>(model_dir: P) -> Result<Model> {
         regions,
         user_assets,
         investment_order,
+        agent_order,
     };
     Ok(model)
 }
