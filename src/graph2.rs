@@ -1,14 +1,16 @@
 //! Module for creating and analysing agent-to-agent commodity flow graphs
 use crate::agent::{AgentID, AgentMap};
 use crate::commodity::CommodityID;
+use crate::graph::ordering::order_scc_nodes;
 use crate::process::{FlowDirection, Process, ProcessFlow, ProcessID, ProcessMap};
 use crate::region::RegionID;
-use anyhow::{Result, anyhow};
-use indexmap::IndexMap;
+use anyhow::{Context, Result};
+use indexmap::{IndexMap, IndexSet};
 use itertools::{Itertools, iproduct};
-use petgraph::algo::toposort;
+use petgraph::algo::{condensation, toposort};
 use petgraph::dot::Dot;
 use petgraph::graph::{EdgeReference, Graph, NodeIndex};
+use petgraph::visit::EdgeRef;
 use petgraph::{Directed, Direction};
 use std::collections::{HashMap, HashSet};
 use std::fmt::Display;
@@ -48,8 +50,16 @@ pub enum GraphEdge {
 /// Represents a set of agents which are solved together.
 #[derive(PartialEq, Debug, Clone, Eq)]
 pub enum AgentSet {
-    /// A single agent
+    /// A single agent that isn't part of a cycle
     Single(AgentID),
+    /// A group of agents which depend on one another, forming a cycle
+    Cycle {
+        /// The agents in the cycle, in solve order
+        agents: Vec<AgentID>,
+        /// Primary processes of cycle agents which consume from an agent that appears earlier in
+        /// the solve order, given as (process, region, agent that owns the process)
+        feedback_processes: IndexSet<(ProcessID, RegionID, AgentID)>,
+    },
     /// A layer of independent [`AgentSet`]s
     Layer(Vec<AgentSet>),
 }
@@ -58,6 +68,7 @@ impl Display for AgentSet {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             AgentSet::Single(agent_id) => write!(f, "{agent_id}"),
+            AgentSet::Cycle { agents, .. } => write!(f, "({})", agents.iter().join(", ")),
             AgentSet::Layer(sets) => write!(f, "[{}]", sets.iter().join(", ")),
         }
     }
@@ -234,45 +245,204 @@ pub fn build_agent_graphs_for_model(
         .collect()
 }
 
-/// Determines the order in which agents should be solved, grouped into layers.
+/// Determines the order in which agents should be solved, grouped into layers and cycles.
 ///
 /// Steps:
 /// 1. Remove `Source` and `Sink` nodes, which are not agents.
-/// 2. Perform a topological sort on the remaining agents.
-/// 3. Compute layers based on the topological order, grouping independent agents into
+/// 2. Condense strongly connected components (cycles between agents) into single nodes, and order
+///    the agents within each one (see [`order_scc`]). These become `AgentSet::Cycle`s.
+/// 3. Perform a topological sort on the condensed graph.
+/// 4. Compute layers based on the topological order, grouping independent sets into
 ///    `AgentSet::Layer`s (see [`compute_layers`]).
 ///
 /// # Returns
 ///
-/// A Vec of `AgentSet`s in the order they should be solved, with downstream agents first.
-/// Returns an error if the graph contains a cycle.
+/// A Vec of `AgentSet`s in the order they should be solved, with downstream agents first. Cycles
+/// are grouped into `AgentSet::Cycle`s and independent sets into `AgentSet::Layer`s. An error is
+/// returned if the agents in a cycle cannot be ordered.
 pub fn solve_agent_order(graph: &AgentGraph) -> Result<Vec<AgentSet>> {
-    // Keep only agents; each node's weight is its agent ID
-    let agent_graph = graph.filter_map(
-        |_, node| match node {
-            AgentGraphNode::Agent(agent_id) => Some(agent_id.clone()),
-            AgentGraphNode::Source | AgentGraphNode::Sink => None,
-        },
-        |_, _| Some(()),
+    // Keep only agents. Each node's weight is its index in the agent graph.
+    let agents_only = graph.filter_map(
+        |idx, node| matches!(node, AgentGraphNode::Agent(_)).then_some(idx),
+        |_, edge| Some(edge.clone()),
     );
 
-    let order =
-        toposort(&agent_graph, None).map_err(|_| anyhow!("Agent graph contains a cycle"))?;
-    Ok(compute_layers(&agent_graph, &order))
+    // Condense strongly connected components, so that each node holds the agent graph indices of
+    // one or more agents
+    let mut condensed_graph = condensation(agents_only, true);
+
+    // Order the agents within each strongly connected component
+    for scc in condensed_graph.node_weights_mut() {
+        if scc.len() > 1 {
+            order_scc(graph, scc)?;
+        }
+    }
+
+    // Convert each node to an `AgentSet`
+    let agent_set_graph = condensed_graph.map(|_, scc| to_agent_set(graph, scc), |_, e| e.clone());
+
+    // Perform a topological sort on the condensed graph
+    // We can safely unwrap because `toposort` will only return an error in case of cycles, which
+    // have been condensed
+    let order = toposort(&agent_set_graph, None).unwrap();
+
+    Ok(compute_layers(&agent_set_graph, &order))
 }
 
-/// Compute layers of agents from the topological order
+/// Get the ID of the agent at a node of the agent graph
+fn agent_id(graph: &AgentGraph, idx: NodeIndex) -> AgentID {
+    match &graph[idx] {
+        AgentGraphNode::Agent(agent_id) => agent_id.clone(),
+        _ => panic!("Strongly connected components should only contain agents"),
+    }
+}
+
+/// Convert the agent graph indices of a strongly connected component into an `AgentSet`
 ///
-/// The rank of each agent is the length of the longest path from any root agent to it. Agents with
-/// the same rank are independent and can be solved together, so they are grouped into an
-/// `AgentSet::Layer`. Ranks are returned from highest (leaf agents) to lowest (root agents). An
-/// agent alone in its rank remains an `AgentSet::Single`.
+/// Components with one agent become `AgentSet::Single`, and those with multiple agents become
+/// `AgentSet::Cycle`, which expects the component to already be in solve order (see
+/// [`order_scc`]).
+fn to_agent_set(graph: &AgentGraph, scc: &[NodeIndex]) -> AgentSet {
+    match scc {
+        [idx] => AgentSet::Single(agent_id(graph, *idx)),
+        [_, _, ..] => AgentSet::Cycle {
+            agents: scc.iter().map(|&idx| agent_id(graph, idx)).collect(),
+            feedback_processes: find_feedback_processes(graph, scc),
+        },
+        [] => panic!("unexpected empty SCC"),
+    }
+}
+
+/// Find the feedback processes for an ordered strongly connected component (SCC).
+///
+/// A feedback process is a primary process producing for an SCC agent which consumes from another
+/// SCC agent that appears earlier in the solve order, so the earlier agent cannot know about its
+/// demand when it is solved.
+fn find_feedback_processes(
+    graph: &AgentGraph,
+    scc: &[NodeIndex],
+) -> IndexSet<(ProcessID, RegionID, AgentID)> {
+    scc.iter()
+        .enumerate()
+        // Get edges into each agent from agents earlier in the order
+        .flat_map(|(i, &idx)| {
+            graph
+                .edges_directed(idx, Direction::Incoming)
+                .filter(move |edge| scc[..i].contains(&edge.source()))
+        })
+        // Keep the primary processes
+        .filter_map(|edge| match edge.weight() {
+            GraphEdge::Primary(process_id, region_id, agent_id) => {
+                Some((process_id.clone(), region_id.clone(), agent_id.clone()))
+            }
+            GraphEdge::Secondary(..) => None,
+        })
+        .collect()
+}
+
+/// Order the agents in a strongly connected component (SCC) using a mixed-integer linear program.
+///
+/// The agents in an SCC (i.e. a cycle) depend on one another, so they cannot be put in an order
+/// that respects every dependency. The order is found using [`order_scc_nodes`], where:
+/// * An edge from agent `i` to agent `j` within the SCC penalises placing `i` before `j`. Parallel
+///   edges (and secondary flows) count once.
+/// * Agents with an edge to an agent outside the SCC are given a small bias to be placed earlier.
+///   Edges to the `Sink` do not count.
+/// * Each agent must keep at least one primary process which is not a feedback process, i.e. one
+///   whose inputs from within the SCC all come from agents later in the order. Processes fed by
+///   `Source`, or by agents outside the SCC, always qualify.
+///
+/// `scc` holds the agent graph indices of the SCC's agents, and is sorted in place into the final
+/// order. An error is returned if the MILP cannot be solved (e.g. if no agent in the SCC has a
+/// primary process that doesn't depend on the cycle).
+fn order_scc(graph: &AgentGraph, scc: &mut [NodeIndex]) -> Result<()> {
+    const EXTERNAL_BIAS: f64 = 0.1;
+    let n = scc.len();
+
+    // Build a fast lookup from agent graph index to position in the SCC slice
+    let index_position: HashMap<_, _> = scc
+        .iter()
+        .enumerate()
+        .map(|(pos, &idx)| (idx, pos))
+        .collect();
+
+    // Record whether any edge inside the SCC goes from agent i to agent j; these become penalties
+    let mut penalties = vec![vec![0.0f64; n]; n];
+    let mut has_external_outgoing = vec![false; n];
+    for (i, &idx) in scc.iter().enumerate() {
+        for edge in graph.edges_directed(idx, Direction::Outgoing) {
+            if let Some(&j) = index_position.get(&edge.target()) {
+                penalties[i][j] = 1.0;
+            } else if matches!(graph[edge.target()], AgentGraphNode::Agent(_)) {
+                has_external_outgoing[i] = true;
+            }
+        }
+    }
+
+    // Bias: penalise putting any other agent before an agent with edges to outside the SCC
+    for (j, _) in has_external_outgoing
+        .iter()
+        .enumerate()
+        .filter(|&(_, &e)| e)
+    {
+        for (i, row) in penalties.iter_mut().enumerate() {
+            if i != j {
+                row[j] += EXTERNAL_BIAS;
+            }
+        }
+    }
+
+    // Group each agent's primary producers by process, collecting the positions of each
+    // producer's inputs from within the SCC (excluding the agent itself)
+    let producers: Vec<Vec<Vec<usize>>> = scc
+        .iter()
+        .enumerate()
+        .map(|(i, &idx)| {
+            let mut producers: IndexMap<&GraphEdge, Vec<usize>> = IndexMap::new();
+            for edge in graph.edges_directed(idx, Direction::Incoming) {
+                if matches!(edge.weight(), GraphEdge::Primary(..)) {
+                    let input_position = index_position.get(&edge.source()).filter(|&&j| j != i);
+                    producers
+                        .entry(edge.weight())
+                        .or_default()
+                        .extend(input_position);
+                }
+            }
+            producers.into_values().collect()
+        })
+        .collect();
+
+    let order = order_scc_nodes(&penalties, &producers).with_context(|| {
+        format!(
+            "Could not find a valid order for circular dependency {} between agents. \
+            Check that at least one agent in this cycle has a primary process that does not \
+            depend on the cycle.",
+            to_agent_set(graph, scc)
+        )
+    })?;
+
+    // Rewrite the SCC in the new order
+    let ordered: Vec<_> = order.into_iter().map(|i| scc[i]).collect();
+    scc.copy_from_slice(&ordered);
+
+    Ok(())
+}
+
+/// Compute layers of agent sets from the topological order
+///
+/// The rank of each set is the length of the longest path from any root set to it. Sets with the
+/// same rank are independent and can be solved together, so they are grouped into an
+/// `AgentSet::Layer`. Ranks are returned from highest (leaf sets) to lowest (root sets). A set
+/// alone in its rank is left as is (i.e. `Single` or `Cycle`).
 ///
 /// # Arguments
 ///
-/// * `graph` - A graph of agents with no cycles
+/// * `graph` - A graph of agent sets with no cycles. Any cycles MUST have already been condensed.
 /// * `order` - The topological order of the graph nodes, computed using `petgraph::algo::toposort`
-fn compute_layers(graph: &Graph<AgentID, (), Directed>, order: &[NodeIndex]) -> Vec<AgentSet> {
+fn compute_layers(
+    graph: &Graph<AgentSet, GraphEdge, Directed>,
+    order: &[NodeIndex],
+) -> Vec<AgentSet> {
     // Update the rank of each node's successors to be at least one more than its own, traversing
     // in topological order so that its rank is final by the time it is visited
     let mut ranks = vec![0; graph.node_count()];
@@ -284,11 +454,12 @@ fn compute_layers(graph: &Graph<AgentID, (), Directed>, order: &[NodeIndex]) -> 
         }
     }
 
-    // Group agents by rank, keeping the order in which they appear in the graph within each rank
+    // Group sets by rank. `condensation` returns components in reverse of the order they were
+    // discovered in, so reverse to keep sets in the same order as in the agent graph.
     let max_rank = ranks.iter().copied().max().unwrap_or(0);
     let mut groups = vec![Vec::new(); max_rank + 1];
-    for node in graph.node_indices() {
-        groups[ranks[node.index()]].push(AgentSet::Single(graph[node].clone()));
+    for node in graph.node_indices().rev() {
+        groups[ranks[node.index()]].push(graph[node].clone());
     }
 
     // Ranks are contiguous, so only an empty graph produces an empty group
@@ -339,7 +510,7 @@ mod tests {
     use super::*;
     use crate::agent::{Agent, AgentID, AgentSearchSpaceMap};
     use crate::commodity::Commodity;
-    use crate::fixture::{agents, svd_commodity};
+    use crate::fixture::{agents, assert_error, svd_commodity};
     use crate::process::{FlowType, ProcessFlow};
     use crate::units::{ActivityPerCapacity, Dimensionless, FlowPerActivity, MoneyPerFlow};
     use indexmap::{IndexSet, indexmap};
@@ -636,12 +807,72 @@ mod tests {
         assert_eq!(order, expected);
     }
 
+    /// Create an `AgentSet::Cycle` from agent names and the processes that feed back, which are
+    /// owned by "agent" in the region "GBR" (see `agent_graph`)
+    fn cycle(agents: &[&str], feedback_processes: &[&str]) -> AgentSet {
+        AgentSet::Cycle {
+            agents: agents.iter().map(|&agent| agent.into()).collect(),
+            feedback_processes: feedback_processes
+                .iter()
+                .map(|&process| (process.into(), "GBR".into(), "agent".into()))
+                .collect(),
+        }
+    }
+
+    fn single(agent: &str) -> AgentSet {
+        AgentSet::Single(agent.into())
+    }
+
+    #[rstest]
+    #[case::simple_cycle(
+        // Cycle a <- b <- c <- a, where c also feeds downstream agent x, and b is fed by agent y
+        // upstream of the cycle. See the doc comment of `graph::investment::order_scc`.
+        &[("b", "a"), ("c", "b"), ("a", "c"), ("c", "x"), ("y", "b")],
+        &[single("x"), cycle(&["c", "a", "b"], &["c_to_b"]), single("y")]
+    )]
+    #[case::source_supply(
+        // As above, but b is fed by `Source` rather than an upstream agent
+        &[("b", "a"), ("c", "b"), ("a", "c"), ("c", "x"), ("SOURCE", "b")],
+        &[single("x"), cycle(&["c", "a", "b"], &["c_to_b"])]
+    )]
+    #[case::sink_is_not_external(
+        // a feeds only the sink, so has no bias to go earlier. Both are supplied from outside.
+        &[("a", "b"), ("b", "a"), ("SOURCE", "a"), ("SOURCE", "b"), ("a", "SINK")],
+        &[cycle(&["a", "b"], &["a_to_b"])]
+    )]
+    fn solve_agent_order_cycles(#[case] edges: &[(&str, &str)], #[case] expected: &[AgentSet]) {
+        assert_eq!(solve_agent_order(&agent_graph(edges)).unwrap(), expected);
+    }
+
     #[test]
-    fn solve_agent_order_errors_on_cycles() {
+    fn solve_agent_order_cycle_in_layer() {
+        // The cycle (a, b) is independent of d, so they share a layer
+        let graph = agent_graph(&[
+            ("SOURCE", "a"),
+            ("a", "b"),
+            ("b", "a"),
+            ("SOURCE", "d"),
+            ("d", "SINK"),
+        ]);
+        let order = solve_agent_order(&graph).unwrap();
+        assert_eq!(order.len(), 1);
+        let AgentSet::Layer(sets) = &order[0] else {
+            panic!("Expected a layer");
+        };
+        assert_eq!(sets.len(), 2);
+        assert!(sets.contains(&single("d")));
+        assert!(sets.iter().any(|set| matches!(set, AgentSet::Cycle { .. })));
+    }
+
+    #[test]
+    fn solve_agent_order_closed_cycle() {
+        // A cycle with no supply from outside it
         let graph = agent_graph(&[("a", "b"), ("b", "a")]);
-        assert_eq!(
-            solve_agent_order(&graph).unwrap_err().to_string(),
-            "Agent graph contains a cycle"
+        assert_error!(
+            solve_agent_order(&graph),
+            "Could not find a valid order for circular dependency (a, b) between agents. \
+             Check that at least one agent in this cycle has a primary process that does not \
+             depend on the cycle."
         );
     }
 }
