@@ -6,6 +6,7 @@ use highs::{Col, RowProblem, Sense};
 use petgraph::Directed;
 use petgraph::Direction;
 use petgraph::graph::{Graph, NodeIndex};
+use petgraph::visit::EdgeRef;
 
 /// Compute layers of nodes from the topological order
 ///
@@ -81,6 +82,28 @@ pub fn compute_layers<N: Clone, E>(
             }
         })
         .collect()
+}
+
+/// Get the weights of the feedback edges in an ordered strongly connected component (SCC)
+///
+/// A feedback edge goes into a node of the SCC from another SCC node that appears earlier in
+/// `scc`. The earlier node is dealt with before the later one, so it cannot know about the later
+/// node's demand for it.
+///
+/// # Arguments
+///
+/// * `graph` - The graph containing the SCC
+/// * `scc` - The graph indices of the SCC's nodes, in order
+pub fn feedback_edges<'a, N, E>(
+    graph: &'a Graph<N, E, Directed>,
+    scc: &'a [NodeIndex],
+) -> impl Iterator<Item = &'a E> + 'a {
+    scc.iter().enumerate().flat_map(move |(i, &idx)| {
+        graph
+            .edges_directed(idx, Direction::Incoming)
+            .filter(move |edge| scc[..i].contains(&edge.source()))
+            .map(|edge| &graph[edge.id()])
+    })
 }
 
 /// Order the nodes in a strongly connected component (SCC) using a mixed-integer linear program.
