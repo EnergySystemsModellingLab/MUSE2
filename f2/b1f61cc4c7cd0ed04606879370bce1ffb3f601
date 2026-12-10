@@ -1,0 +1,25 @@
+src/graph2.rs
+  s_d4b9e2891cf1d1::t_54601d614f68bf 4,7-8,10,13
+  s_d4b9e2891cf1d1::t_fc70eb34fba648 513
+  s_d4b9e2891cf1d1::t_7063ad9f8b9702 53,55-62,71
+  s_d4b9e2891cf1d1::t_87efd43feafc52 383-387,442-445
+  s_d4b9e2891cf1d1::t_3a2751c586deed 457-458,461
+  s_d4b9e2891cf1d1::t_9047aea74815d0 248,252-255,260-262,264-267,270-382,388-428,431,433-436,440,462
+  s_d4b9e2891cf1d1::t_112d4ffb71de5e 810-866,868-869,871-875
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "f2b1f61cc4c7cd0ed04606879370bce1ffb3f601",
+  "prompts": {},
+  "sessions": {
+    "s_d4b9e2891cf1d1": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "362607ed-f66b-48ba-bc84-b4b22532f5e6",
+        "model": "unknown"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    }
+  }
+}
