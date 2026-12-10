@@ -2,9 +2,10 @@
 use super::FlowMap;
 use super::agent::run_agent;
 use super::agent::{AllDemandMap, AssetOptions, DemandMap, Selection};
-use crate::agent::Agent;
+use crate::agent::{Agent, AgentID};
 use crate::asset::{AssetIterator, AssetRef};
 use crate::commodity::{Commodity, CommodityID, CommodityMap};
+use crate::graph2::{AgentRegion, AgentSet};
 use crate::model::Model;
 use crate::output::DataWriter;
 use crate::process::ProcessID;
@@ -21,16 +22,16 @@ use itertools::Itertools;
 use log::debug;
 use std::collections::HashMap;
 
-/// Runs agents for a given market set, and passes through the shared context needed by
-/// single-market, cycle, or layered runs.
+/// Runs agents for a given agent set, and passes through the shared context needed by
+/// single-agent, cycle, or layered runs.
 ///
 /// # Arguments
 ///
-/// * `market_set` – Market set to run.
+/// * `agent_set` – Agent set to run.
 /// * `model` – Simulation model supplying parameters, processes, and dispatch.
 /// * `year` – Planning year being solved.
 /// * `demand` – Net demand profiles available to all markets before selection.
-/// * `assets` – Assets available to agents in this market.
+/// * `assets` – Assets available to agents in this agent set.
 /// * `prices` – Commodity price assumptions to use when valuing investments.
 /// * `writer` – Data sink used to log optimisation artefacts.
 ///
@@ -38,8 +39,8 @@ use std::collections::HashMap;
 ///
 /// The selected assets along with their activities from the agent runs.
 #[allow(clippy::too_many_arguments)]
-pub fn run_agents_for_market_set(
-    market_set: &MarketSet,
+pub fn run_agent_set(
+    agent_set: &AgentSet,
     model: &Model,
     year: u32,
     demand: &AllDemandMap,
@@ -47,10 +48,10 @@ pub fn run_agents_for_market_set(
     prices: &Prices,
     writer: &mut DataWriter,
 ) -> Result<Selection> {
-    match market_set {
-        MarketSet::Single((commodity_id, region_id)) => run_agents_for_single_market(
+    match agent_set {
+        AgentSet::Single((agent_id, region_id)) => run_agent_region(
             model,
-            commodity_id,
+            agent_id,
             region_id,
             year,
             demand,
@@ -59,20 +60,22 @@ pub fn run_agents_for_market_set(
             &IndexSet::new(),
             writer,
         ),
-        MarketSet::Cycle {
-            markets,
+        AgentSet::Cycle {
+            agents,
             feedback_processes,
         } => {
             debug!(
-                "Starting agent runs for cycle '{market_set}' with feedback processes: [{}]",
+                "Starting agent runs for cycle '{agent_set}' with feedback processes: [{}]",
                 feedback_processes
                     .iter()
-                    .map(|(process_id, region_id)| format!("{process_id}|{region_id}"))
+                    .map(|(process_id, region_id, agent_id)| {
+                        format!("{process_id}|{region_id}|{agent_id}")
+                    })
                     .join(", ")
             );
-            run_agents_for_cycle(
+            run_cycle(
                 model,
-                markets,
+                agents,
                 feedback_processes,
                 year,
                 demand,
@@ -82,41 +85,123 @@ pub fn run_agents_for_market_set(
             )
             .with_context(|| {
                 format!(
-                    "Investments failed for market set {market_set} with cyclical dependencies. \
+                    "Investments failed for agent set {agent_set} with cyclical dependencies. \
                          Please note that the investment algorithm is currently experimental for \
-                         models with circular commodity dependencies and may not be able to find \
-                         a solution in all cases."
+                         models with circular dependencies and may not be able to find a solution \
+                         in all cases."
                 )
             })
         }
-        MarketSet::Layer(investment_sets) => {
-            debug!("Starting agent runs for layer '{market_set}'");
-            let mut layer_selection = Selection::default();
-            for investment_set in investment_sets {
-                let selection = run_agents_for_market_set(
-                    investment_set,
-                    model,
-                    year,
-                    demand,
-                    assets,
-                    prices,
-                    writer,
-                )?;
-                layer_selection.extend(selection);
-            }
-            debug!("Completed agent runs for layer '{market_set}'");
-            Ok(layer_selection)
+        AgentSet::Layer(agent_sets) => {
+            debug!("Starting agent runs for layer '{agent_set}'");
+            let selection = run_layer(agent_sets, model, year, demand, assets, prices, writer)?;
+            debug!("Completed agent runs for layer '{agent_set}'");
+            Ok(selection)
         }
     }
 }
 
-/// Run the responsible agents for a single market in a given year.
-///
-/// Returns the assets returned by the agents for this market in this year, along with their
-/// activities.
-#[allow(clippy::too_many_arguments)]
-pub fn run_agents_for_single_market(
+/// Runs each agent set in a layer. The agent sets are independent of one another, so they all see
+/// the same demand.
+fn run_layer(
+    agent_sets: &[AgentSet],
     model: &Model,
+    year: u32,
+    demand: &AllDemandMap,
+    assets: &[AssetRef],
+    prices: &Prices,
+    writer: &mut DataWriter,
+) -> Result<Selection> {
+    let mut layer_selection = Selection::default();
+    for agent_set in agent_sets {
+        let selection = run_agent_set(agent_set, model, year, demand, assets, prices, writer)?;
+        layer_selection.extend(selection);
+    }
+    Ok(layer_selection)
+}
+
+/// Get the markets an agent is responsible for in a region and year, along with the agent's
+/// portion of each commodity.
+///
+/// The markets are returned in their order in the commodity investment order, so that an agent
+/// which owns both sides of a flow solves the consuming market first. Markets which are not in the
+/// investment order are skipped.
+fn get_agent_markets(
+    model: &Model,
+    agent: &Agent,
+    region_id: &RegionID,
+    year: u32,
+) -> Vec<(CommodityID, Dimensionless)> {
+    let investment_order: Vec<_> = model.investment_order[&year]
+        .iter()
+        .flat_map(MarketSet::iter_markets)
+        .collect();
+
+    agent
+        .commodity_portions
+        .iter()
+        .filter(|((_, portion_year), _)| *portion_year == year)
+        .filter_map(|((commodity_id, _), portion)| {
+            let rank = investment_order
+                .iter()
+                .position(|(c, r)| c == commodity_id && r == region_id)?;
+            Some((rank, commodity_id, *portion))
+        })
+        .sorted_by_key(|(rank, ..)| *rank)
+        .map(|(_, commodity_id, portion)| (commodity_id.clone(), portion))
+        .collect()
+}
+
+/// Run an agent for all the markets it is responsible for in a region in a given year.
+///
+/// The agent's markets are solved in turn, with the demand for the inputs of selected assets
+/// accounted for in the markets that follow.
+///
+/// Returns the assets selected by the agent along with their activities.
+#[allow(clippy::too_many_arguments)]
+pub fn run_agent_region(
+    model: &Model,
+    agent_id: &AgentID,
+    region_id: &RegionID,
+    year: u32,
+    demand: &AllDemandMap,
+    assets: &[AssetRef],
+    prices: &Prices,
+    excluded_processes: &IndexSet<ProcessID>,
+    writer: &mut DataWriter,
+) -> Result<Selection> {
+    let agent = &model.agents[agent_id];
+    let mut net_demand = demand.clone();
+    let mut agent_selection = Selection::default();
+    for (commodity_id, commodity_portion) in get_agent_markets(model, agent, region_id, year) {
+        let selection = run_agent_market(
+            model,
+            agent,
+            commodity_portion,
+            &commodity_id,
+            region_id,
+            year,
+            &net_demand,
+            assets,
+            prices,
+            excluded_processes,
+            writer,
+        )?;
+        update_demand_with_inputs(&mut net_demand, &selection.flow_map(), &selection.assets);
+        agent_selection.extend(selection);
+    }
+
+    Ok(agent_selection)
+}
+
+/// Run an agent for a single market in a given year.
+///
+/// Returns the assets selected by the agent for this market, along with their activities.
+#[allow(clippy::too_many_arguments)]
+fn run_agent_market(
+    model: &Model,
+    agent: &Agent,
+    commodity_portion: Dimensionless,
     commodity_id: &CommodityID,
     region_id: &RegionID,
     year: u32,
@@ -127,76 +212,67 @@ pub fn run_agents_for_single_market(
     writer: &mut DataWriter,
 ) -> Result<Selection> {
     let commodity = &model.commodities[commodity_id];
+    debug!(
+        "Running agent '{}' in market '{}|{}'",
+        agent.id, commodity_id, region_id
+    );
 
-    let mut market_selection = Selection::default();
-    for (agent, commodity_portion) in
-        get_responsible_agents(model.agents.values(), commodity_id, region_id, year)
-    {
-        debug!(
-            "Running agent '{}' in market '{}|{}'",
-            agent.id, commodity_id, region_id
-        );
+    // Get demand portion for this market for this agent in this year
+    let demand_portion_for_market = get_demand_portion_for_market(
+        &model.time_slice_info,
+        demand,
+        commodity,
+        region_id,
+        commodity_portion,
+    );
 
-        // Get demand portion for this market for this agent in this year
-        let demand_portion_for_market = get_demand_portion_for_market(
-            &model.time_slice_info,
-            demand,
-            commodity,
-            region_id,
-            commodity_portion,
-        );
+    // Collect the relevant assets owned by this agent
+    let agent_assets: Vec<AssetRef> = assets
+        .iter()
+        .filter_agent(&agent.id)
+        .filter_region(region_id)
+        .filter_primary_producers_of(commodity_id)
+        .filter(|asset| !excluded_processes.contains(asset.process_id()))
+        .cloned()
+        .collect();
 
-        // Collect the relevant assets owned by this agent
-        let agent_assets: Vec<AssetRef> = assets
-            .iter()
-            .filter_agent(&agent.id)
-            .filter_region(region_id)
-            .filter_primary_producers_of(commodity_id)
-            .filter(|asset| !excluded_processes.contains(asset.process_id()))
-            .cloned()
-            .collect();
+    let options = collect_asset_options(
+        agent,
+        agent_assets,
+        region_id,
+        commodity_id,
+        year,
+        year == model.base_year(),
+        excluded_processes,
+    );
 
-        let options = collect_asset_options(
-            agent,
-            agent_assets,
-            region_id,
-            commodity_id,
-            year,
-            year == model.base_year(),
-            excluded_processes,
-        );
-
-        // Choose assets from among existing pool and candidates
-        let selection = run_agent(
-            model,
-            agent,
-            commodity,
-            region_id,
-            &demand_portion_for_market,
-            &options,
-            prices,
-            year,
-            writer.debug_writer(),
-        )?;
-        market_selection.extend(selection);
-    }
-
-    Ok(market_selection)
+    // Choose assets from among existing pool and candidates
+    run_agent(
+        model,
+        agent,
+        commodity,
+        region_id,
+        &demand_portion_for_market,
+        &options,
+        prices,
+        year,
+        writer.debug_writer(),
+    )
 }
 
-/// Iterates through a pre-ordered set of markets forming a cycle, running agents for each market in
-/// turn.
+/// Iterates through a pre-ordered set of agents forming a cycle, running each agent for all of its
+/// markets in turn.
 ///
-/// `feedback_processes` identifies process-region pairs that produce a cycle market and consume a
-/// market earlier in the investment order. Assets and activities for these pairs are retained from
-/// the first pass, then the remaining assets are selected in a second pass that excludes those
-/// processes. After each market, the flows of the selected assets are estimated using
-/// `flow_estimator` and used to update demand for subsequent markets.
+/// `feedback_processes` identifies primary processes (given as process, region and owning agent) of
+/// cycle agents which consume from an agent earlier in the solve order. Assets and activities for
+/// these processes are retained from the first pass, then the remaining assets are selected in a
+/// second pass that excludes those processes. After each agent, the flows of the selected assets
+/// are used to update demand for subsequent agents.
 #[allow(clippy::too_many_arguments, clippy::too_many_lines)]
-pub fn run_agents_for_cycle(
+pub fn run_cycle(
     model: &Model,
-    markets: &[(CommodityID, RegionID)],
-    feedback_processes: &IndexSet<(ProcessID, RegionID)>,
+    agents: &[AgentRegion],
+    feedback_processes: &IndexSet<(ProcessID, RegionID, AgentID)>,
     year: u32,
     demand: &AllDemandMap,
     assets: &[AssetRef],
@@ -204,22 +280,26 @@ pub fn run_agents_for_cycle(
     writer: &mut DataWriter,
 ) -> Result<Selection> {
     let is_feedback_asset = |asset: &AssetRef| {
-        feedback_processes.contains(&(asset.process_id().clone(), asset.region_id().clone()))
+        asset.agent_id().is_some_and(|agent_id| {
+            feedback_processes.contains(&(
+                asset.process_id().clone(),
+                asset.region_id().clone(),
+                agent_id.clone(),
+            ))
+        })
     };
 
-    // First pass: iterate over the markets in order, considering all processes
+    // First pass: iterate over the agents in order, considering all processes
     let mut net_demand = demand.clone();
     let mut retained_first_pass = Selection::default();
     let mut excluded_flows = FlowMap::new();
-    for market in markets {
-        let (commodity_id, region_id) = market.clone();
-
-        // Select assets for this market
-        debug!("Running {commodity_id}|{region_id} selection pass 1");
-        let selection = run_agents_for_single_market(
+    for (agent_id, region_id) in agents {
+        // Select assets for this agent
+        debug!("Running {agent_id}|{region_id} selection pass 1");
+        let selection = run_agent_region(
             model,
-            &commodity_id,
-            &region_id,
+            agent_id,
+            region_id,
             year,
             &net_demand,
             assets,
@@ -227,11 +307,11 @@ pub fn run_agents_for_cycle(
             &IndexSet::new(),
             writer,
         )?;
-        debug!("Completed {commodity_id}|{region_id} selection pass 1");
+        debug!("Completed {agent_id}|{region_id} selection pass 1");
 
-        // If no assets have been selected, skip to the next market
+        // If no assets have been selected, skip to the next agent
         if selection.is_empty() {
-            debug!("No assets selected for '{commodity_id}|{region_id}'");
+            debug!("No assets selected for '{agent_id}|{region_id}'");
             continue;
         }
 
@@ -251,43 +331,42 @@ pub fn run_agents_for_cycle(
                     .or_insert(*flow);
             }
         }
-        update_net_demand_map(&mut net_demand, &flows, &selection.assets);
+        update_demand_with_inputs(&mut net_demand, &flows, &selection.assets);
     }
 
-    // Second pass: iterate over the markets in the same order, excluding feedback processes, with
+    // Second pass: iterate over the agents in the same order, excluding feedback processes, with
     // demand updated to account for the flows of feedback assets retained from the first pass
     let mut net_demand = demand.clone();
-    update_net_demand_map(
+    update_demand_with_flows(
         &mut net_demand,
         &excluded_flows,
         &retained_first_pass.assets,
     );
     let mut second_pass = Selection::default();
-    for market in markets {
-        let (commodity_id, region_id) = market.clone();
-        let feedback_processes: IndexSet<ProcessID> = feedback_processes
+    for (agent_id, region_id) in agents {
+        let excluded_processes: IndexSet<ProcessID> = feedback_processes
             .iter()
-            .filter_map(|(p, r)| (*r == region_id).then_some(p.clone()))
+            .filter_map(|(p, r, a)| (r == region_id && a == agent_id).then_some(p.clone()))
             .collect();
 
-        // Select assets for this market
-        debug!("Running {commodity_id}|{region_id} selection pass 2");
-        let selection = run_agents_for_single_market(
+        // Select assets for this agent
+        debug!("Running {agent_id}|{region_id} selection pass 2");
+        let selection = run_agent_region(
             model,
-            &commodity_id,
-            &region_id,
+            agent_id,
+            region_id,
             year,
             &net_demand,
             assets,
             prices,
-            &feedback_processes,
+            &excluded_processes,
             writer,
         )?;
-        debug!("Completed {commodity_id}|{region_id} selection pass 2");
+        debug!("Completed {agent_id}|{region_id} selection pass 2");
 
-        // If no assets have been selected, skip to the next market
+        // If no assets have been selected, skip to the next agent
         if selection.is_empty() {
-            debug!("No assets selected for '{commodity_id}|{region_id}'");
+            debug!("No assets selected for '{agent_id}|{region_id}'");
             continue;
         }
 
@@ -295,7 +374,7 @@ pub fn run_agents_for_cycle(
         let flows = selection.flow_map();
 
         // Update demand map with flows from newly selected assets
-        update_net_demand_map(&mut net_demand, &flows, &selection.assets);
+        update_demand_with_inputs(&mut net_demand, &flows, &selection.assets);
         second_pass.extend(selection);
     }
 
@@ -443,7 +522,7 @@ pub fn collect_agent_limits(
 /// The assets returned by the agents for the given `year`, along with their activities, or an
 /// error.
 #[context_manager::wrap(InvestmentTimer)]
-pub fn run_agents_for_year(
+pub fn run_year(
     model: &Model,
     year: u32,
     assets: &[AssetRef],
@@ -457,42 +536,31 @@ pub fn run_agents_for_year(
     // This includes existing assets that are selected for retention, and new candidate assets
     let mut all_selected = Selection::default();
 
-    let investment_order = &model.investment_order[&year];
+    let agent_order = &model.agent_order[&year];
     debug!(
-        "Investment order for year '{year}': {}",
-        investment_order.iter().join(" -> ")
+        "Agent order for year '{year}': {}",
+        agent_order.iter().join(" -> ")
     );
 
-    // Iterate over market sets in the investment order for this year
-    for market_set in investment_order {
-        // Select assets for this market set
-        let selection = run_agents_for_market_set(
-            market_set,
-            model,
-            year,
-            &net_demand,
-            assets,
-            prices,
-            writer,
-        )?;
+    // Iterate over agent sets in the agent order for this year
+    for agent_set in agent_order {
+        // Select assets for this agent set
+        let selection = run_agent_set(agent_set, model, year, &net_demand, assets, prices, writer)?;
 
         // If no assets have been selected, move on
-        // **TODO**: this probably means there's no demand for the market, which we could
-        // presumably preempt
         if selection.is_empty() {
-            debug!("No assets selected for '{market_set}'");
+            debug!("No assets selected for '{agent_set}'");
             continue;
         }
 
+        // Determine the flows of the newly selected assets
+        let flows = selection.flow_map();
+
+        // Update demand map with flows from newly selected assets
+        update_demand_with_inputs(&mut net_demand, &flows, &selection.assets);
+
         // Add the selected assets to the list of all selected assets
-        let new_selection = selection;
-        all_selected.extend(new_selection.clone());
-
-        // Determine the flows of the assets selected so far
-        let flows = new_selection.flow_map();
-
-        // Update demand map with flows from newly added assets
-        update_net_demand_map(&mut net_demand, &flows, &new_selection.assets);
+        all_selected.extend(selection);
     }
 
     Ok(all_selected)
@@ -532,15 +600,35 @@ pub fn collect_preset_demands_for_year(commodities: &CommodityMap, year: u32) ->
 ///
 /// TODO: this is a very flawed approach. The proper solution might be for agents to consider
 /// multiple commodities simultaneously, but that would require substantial work to implement.
-pub fn update_net_demand_map(demand: &mut AllDemandMap, flows: &FlowMap, assets: &[AssetRef]) {
+pub fn update_demand_with_flows(demand: &mut AllDemandMap, flows: &FlowMap, assets: &[AssetRef]) {
+    apply_flows_to_demand(demand, flows, assets, true);
+}
+
+/// Update the demand map with the input flows of a set of assets only.
+///
+/// Unlike [`update_demand_with_flows`], production of primary outputs does not reduce demand. This
+/// way, all agents responsible for a market see the same demand and take their own portion of it,
+/// regardless of whether the agents sharing the market have already been solved.
+pub fn update_demand_with_inputs(demand: &mut AllDemandMap, flows: &FlowMap, assets: &[AssetRef]) {
+    apply_flows_to_demand(demand, flows, assets, false);
+}
+
+/// Apply the flows of a set of assets to the demand map, optionally including primary outputs
+fn apply_flows_to_demand(
+    demand: &mut AllDemandMap,
+    flows: &FlowMap,
+    assets: &[AssetRef],
+    include_primary_outputs: bool,
+) {
     for ((asset, commodity_id, time_slice), flow) in flows {
         if assets.contains(asset) {
-            // Only consider input flows and output flows from the primary output commodity
-            // (excluding secondary outputs)
+            // Only consider input flows and (optionally) output flows from the primary output
+            // commodity (excluding secondary outputs)
             if (flow < &Flow(0.0))
-                || asset
-                    .primary_output()
-                    .is_some_and(|p| &p.commodity.id == commodity_id)
+                || (include_primary_outputs
+                    && asset
+                        .primary_output()
+                        .is_some_and(|p| &p.commodity.id == commodity_id))
             {
                 let level = asset
                     .get_flow(commodity_id)
