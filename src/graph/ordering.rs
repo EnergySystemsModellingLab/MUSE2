@@ -1,7 +1,87 @@
-//! Code for ordering the nodes of a strongly connected component (i.e. a cycle) of a graph
+//! Code for ordering the nodes of a graph, including the nodes of a strongly connected component
+//! (i.e. a cycle) and the layers of an acyclic graph
 use crate::optimisation::{ModelError, solve_optimal};
 use anyhow::Result;
 use highs::{Col, RowProblem, Sense};
+use petgraph::Directed;
+use petgraph::Direction;
+use petgraph::graph::{Graph, NodeIndex};
+
+/// Compute layers of nodes from the topological order
+///
+/// This function works by computing the rank of each node in the graph based on the longest path
+/// from any root node to that node. Any nodes with the same rank are independent and can be solved
+/// in parallel. Nodes with different rank must be solved in order from highest rank (leaf nodes)
+/// to lowest rank (root nodes).
+///
+/// This function computes the ranks of each node, groups nodes by rank, and then produces a final
+/// ordered Vec of nodes which gives the order in which to solve them. Nodes with the same rank
+/// are grouped into a single node using `make_layer`. Nodes that are alone in their rank remain
+/// as they are.
+///
+/// For example, given the following graph:
+///
+/// ```text
+///     A
+///    / \
+///   B   C
+///  / \   \
+/// D   E   F
+/// ```
+///
+/// Rank 0: A -> left as is
+/// Rank 1: B, C -> grouped by `make_layer`
+/// Rank 2: D, E, F -> grouped by `make_layer`
+///
+/// These are returned from highest rank to lowest (i.e. the D, E, F layer first, then the B, C
+/// layer, then the singleton A). Within a layer, nodes are in topological order.
+///
+/// # Arguments
+///
+/// * `graph` - The graph to compute layers for. Any cycles in the graph MUST have already been
+///   condensed. This will be necessary anyway as computing a topological sort to obtain the
+///   `order` requires an acyclic graph.
+/// * `order` - The topological order of the graph nodes. Computed using `petgraph::algo::toposort`.
+/// * `make_layer` - Function to combine multiple independent nodes into a single layer node
+pub fn compute_layers<N: Clone, E>(
+    graph: &Graph<N, E, Directed>,
+    order: &[NodeIndex],
+    make_layer: impl Fn(Vec<N>) -> N,
+) -> Vec<N> {
+    // Calculate the rank of each node by traversing in topological order
+    // The algorithm works by iterating through each node in topological order and updating the ranks
+    // of its neighbors to be at least one more than the current node's rank.
+    let mut ranks = vec![0; graph.node_count()];
+    for &node in order {
+        let rank = ranks[node.index()];
+        for successor in graph.neighbors_directed(node, Direction::Outgoing) {
+            let successor_rank = &mut ranks[successor.index()];
+            *successor_rank = (*successor_rank).max(rank + 1);
+        }
+    }
+
+    // Group nodes by rank
+    let max_rank = ranks.iter().copied().max().unwrap_or(0);
+    let mut groups: Vec<Vec<N>> = vec![Vec::new(); max_rank + 1];
+    for &node in order {
+        groups[ranks[node.index()]].push(graph[node].clone());
+    }
+
+    // Produce final ordered Vec: ranks descending (leaf-first), grouping equal-rank nodes into a
+    // layer. Ranks are contiguous, so only an empty graph produces an empty group.
+    groups
+        .into_iter()
+        .rev()
+        .filter(|group| !group.is_empty())
+        .map(|mut group| {
+            if group.len() == 1 {
+                group.remove(0)
+            } else {
+                make_layer(group)
+            }
+        })
+        .collect()
+}
 
 /// Order the nodes in a strongly connected component (SCC) using a mixed-integer linear program.
 ///
