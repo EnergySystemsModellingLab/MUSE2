@@ -1,0 +1,50 @@
+src/simulation.rs
+  s_d4b9e2891cf1d1::t_a1b37debb2fe1f 134-135
+  s_d4b9e2891cf1d1::t_d4364aaec9d744 22
+src/graph/investment.rs
+  s_d4b9e2891cf1d1::t_9d46db4b2e08a4 148
+src/simulation/orchestration.rs
+  s_d4b9e2891cf1d1::t_01f9aab4bb3b68 263-264,266-270,274-275,283-289,292,296-298,301-302,310,312,314,337,346-347,349,352-353,356-357,362,365,367,369
+  s_d4b9e2891cf1d1::t_56f6c1c8d16fd6 556-557,559-560,562-563
+  s_d4b9e2891cf1d1::t_ab46dc2fb1be88 190
+  s_d4b9e2891cf1d1::t_848bb1068ea570 42,52
+  s_d4b9e2891cf1d1::t_a2925121966d8f 299
+  s_d4b9e2891cf1d1::t_18dd9ce4c6ee56 272
+  s_d4b9e2891cf1d1::t_fd4b7cb1c68014 539,541-542,545-547,552
+  s_d4b9e2891cf1d1::t_c579378976e723 603,609,612
+  s_d4b9e2891cf1d1::t_980531ba63863f 334,340
+  s_d4b9e2891cf1d1::t_73830fbd5a92aa 25-26,30,34,43,51,54,63-64,68,71-73,78,88,90-91,95-96,98,123-158,160,164,173-176,180-181,184-188,191,194-200,202-252,254-260
+  s_d4b9e2891cf1d1::t_95097cb72a018f 162
+  s_d4b9e2891cf1d1::t_143e3d205690a3 548
+  s_d4b9e2891cf1d1::t_26b1c04f1affe0 354
+  s_d4b9e2891cf1d1::t_1ca2550f9087dd 377
+  s_d4b9e2891cf1d1::t_4935691bd4426e 201
+  s_d4b9e2891cf1d1::t_d6528e0641116a 5,8
+  s_d4b9e2891cf1d1::t_dde5a534ea0458 525
+  s_d4b9e2891cf1d1::t_f01e06c965a550 177
+  s_d4b9e2891cf1d1::t_61b0c70d8a23f0 253
+  s_d4b9e2891cf1d1::t_941cd390d6c833 76,97,99,104-120
+  s_d4b9e2891cf1d1::t_e95eadf310fd8c 121,604-608,610-611,613-622,625-626,628-631
+  s_d4b9e2891cf1d1::t_3148f8ad75ebb3 122
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "f2770a2a62cb5dab6149685749d14dff45817f76",
+  "prompts": {},
+  "humans": {
+    "h_e76403a1cd4bf1": {
+      "author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    }
+  },
+  "sessions": {
+    "s_d4b9e2891cf1d1": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "362607ed-f66b-48ba-bc84-b4b22532f5e6",
+        "model": "unknown"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    }
+  }
+}
