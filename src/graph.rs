@@ -15,6 +15,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 pub mod investment;
+pub mod ordering;
 pub mod validate;
 
 /// A graph of commodity flows for a given region and year
