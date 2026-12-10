@@ -162,8 +162,12 @@ fn create_agent_graph_for_year(processes: &ProcessMap, agents: &AgentMap, year: 
                 }
 
                 // Create edges from all inputs to all outputs.
-                // Multiple markets owned by the same agent can create parallel edges.
+                // Multiple markets owned by the same agent can create parallel edges. Edges from
+                // an agent to itself are skipped,.
                 for (input, (output, is_primary)) in iproduct!(inputs, outputs) {
+                    if input == output {
+                        continue;
+                    }
                     let source_node_index = *node_index
                         .entry(input.clone())
                         .or_insert_with(|| graph.add_node(input.clone()));
