@@ -25,9 +25,9 @@ pub type AgentGraph = Graph<AgentGraphNode, GraphEdge, Directed>;
 #[derive(Eq, PartialEq, Clone, Hash, derive_more::Display)]
 /// A node in an agent graph.
 pub enum AgentGraphNode {
-    /// A node representing an agent
-    #[display("{_0}")]
-    Agent(AgentID),
+    /// A node representing an agent in a region
+    #[display("{_0}|{_1}")]
+    Agent(AgentID, RegionID),
     /// A source node for processes that have no inputs
     #[display("SOURCE")]
     Source,
@@ -47,15 +47,18 @@ pub enum GraphEdge {
     Secondary(ProcessID, RegionID, AgentID),
 }
 
+/// An agent in a particular region
+pub type AgentRegion = (AgentID, RegionID);
+
 /// Represents a set of agents which are solved together.
 #[derive(PartialEq, Debug, Clone, Eq)]
 pub enum AgentSet {
-    /// A single agent that isn't part of a cycle
-    Single(AgentID),
+    /// A single agent in a region that isn't part of a cycle
+    Single(AgentRegion),
     /// A group of agents which depend on one another, forming a cycle
     Cycle {
-        /// The agents in the cycle, in solve order
-        agents: Vec<AgentID>,
+        /// The agents (in regions) in the cycle, in solve order
+        agents: Vec<AgentRegion>,
         /// Primary processes of cycle agents which consume from an agent that appears earlier in
         /// the solve order, given as (process, region, agent that owns the process)
         feedback_processes: IndexSet<(ProcessID, RegionID, AgentID)>,
@@ -64,11 +67,18 @@ pub enum AgentSet {
     Layer(Vec<AgentSet>),
 }
 
+/// Format an agent and region as `agent|region`
+fn format_agent_region((agent_id, region_id): &AgentRegion) -> String {
+    format!("{agent_id}|{region_id}")
+}
+
 impl Display for AgentSet {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            AgentSet::Single(agent_id) => write!(f, "{agent_id}"),
-            AgentSet::Cycle { agents, .. } => write!(f, "({})", agents.iter().join(", ")),
+            AgentSet::Single(agent) => write!(f, "{}", format_agent_region(agent)),
+            AgentSet::Cycle { agents, .. } => {
+                write!(f, "({})", agents.iter().map(format_agent_region).join(", "))
+            }
             AgentSet::Layer(sets) => write!(f, "[{}]", sets.iter().join(", ")),
         }
     }
@@ -119,7 +129,7 @@ fn get_agent_market_nodes(
                     .commodity_portions
                     .contains_key(&(commodity_id.clone(), year))
         })
-        .map(|agent| AgentGraphNode::Agent(agent.id.clone()))
+        .map(|agent| AgentGraphNode::Agent(agent.id.clone(), region_id.clone()))
         .collect()
 }
 
@@ -263,7 +273,7 @@ pub fn build_agent_graphs_for_model(
 pub fn solve_agent_order(graph: &AgentGraph) -> Result<Vec<AgentSet>> {
     // Keep only agents. Each node's weight is its index in the agent graph.
     let agents_only = graph.filter_map(
-        |idx, node| matches!(node, AgentGraphNode::Agent(_)).then_some(idx),
+        |idx, node| matches!(node, AgentGraphNode::Agent(..)).then_some(idx),
         |_, edge| Some(edge.clone()),
     );
 
@@ -289,10 +299,10 @@ pub fn solve_agent_order(graph: &AgentGraph) -> Result<Vec<AgentSet>> {
     Ok(compute_layers(&agent_set_graph, &order, AgentSet::Layer))
 }
 
-/// Get the ID of the agent at a node of the agent graph
-fn agent_id(graph: &AgentGraph, idx: NodeIndex) -> AgentID {
+/// Get the agent and region at a node of the agent graph
+fn agent_region(graph: &AgentGraph, idx: NodeIndex) -> AgentRegion {
     match &graph[idx] {
-        AgentGraphNode::Agent(agent_id) => agent_id.clone(),
+        AgentGraphNode::Agent(agent_id, region_id) => (agent_id.clone(), region_id.clone()),
         _ => panic!("Strongly connected components should only contain agents"),
     }
 }
@@ -304,9 +314,9 @@ fn agent_id(graph: &AgentGraph, idx: NodeIndex) -> AgentID {
 /// [`order_scc`]).
 fn to_agent_set(graph: &AgentGraph, scc: &[NodeIndex]) -> AgentSet {
     match scc {
-        [idx] => AgentSet::Single(agent_id(graph, *idx)),
+        [idx] => AgentSet::Single(agent_region(graph, *idx)),
         [_, _, ..] => AgentSet::Cycle {
-            agents: scc.iter().map(|&idx| agent_id(graph, idx)).collect(),
+            agents: scc.iter().map(|&idx| agent_region(graph, idx)).collect(),
             feedback_processes: find_feedback_processes(graph, scc),
         },
         [] => panic!("unexpected empty SCC"),
@@ -366,7 +376,7 @@ fn order_scc(graph: &AgentGraph, scc: &mut [NodeIndex]) -> Result<()> {
         for edge in graph.edges_directed(idx, Direction::Outgoing) {
             if let Some(&j) = index_position.get(&edge.target()) {
                 penalties[i][j] = 1.0;
-            } else if matches!(graph[edge.target()], AgentGraphNode::Agent(_)) {
+            } else if matches!(graph[edge.target()], AgentGraphNode::Agent(..)) {
                 has_external_outgoing[i] = true;
             }
         }
@@ -595,11 +605,18 @@ mod tests {
 
         assert_eq!(graph.node_count(), 3);
         assert_eq!(graph.edge_count(), 3);
-        let input_node = graph_node(graph, &AgentGraphNode::Agent(input_agent_id.clone()));
-        let primary_output_node =
-            graph_node(graph, &AgentGraphNode::Agent(process_agent_id.clone()));
-        let secondary_output_node =
-            graph_node(graph, &AgentGraphNode::Agent(secondary_owner_id.clone()));
+        let input_node = graph_node(
+            graph,
+            &AgentGraphNode::Agent(input_agent_id.clone(), region_id.clone()),
+        );
+        let primary_output_node = graph_node(
+            graph,
+            &AgentGraphNode::Agent(process_agent_id.clone(), region_id.clone()),
+        );
+        let secondary_output_node = graph_node(
+            graph,
+            &AgentGraphNode::Agent(secondary_owner_id.clone(), region_id.clone()),
+        );
 
         assert!(has_edge(
             graph,
@@ -684,8 +701,14 @@ mod tests {
 
         let graphs = build_agent_graphs_for_model(&processes, &agents, &[year]);
         let graph = &graphs[&year];
-        let input_node = graph_node(graph, &AgentGraphNode::Agent(input_agent_id.clone()));
-        let output_node = graph_node(graph, &AgentGraphNode::Agent(output_agent_id.clone()));
+        let input_node = graph_node(
+            graph,
+            &AgentGraphNode::Agent(input_agent_id.clone(), region_id.clone()),
+        );
+        let output_node = graph_node(
+            graph,
+            &AgentGraphNode::Agent(output_agent_id.clone(), region_id.clone()),
+        );
         let source_node = graph_node(graph, &AgentGraphNode::Source);
         let sink_node = graph_node(graph, &AgentGraphNode::Sink);
 
@@ -705,16 +728,28 @@ mod tests {
         ));
     }
 
+    /// Parse an agent name of the form `agent` or `agent@region` (the region defaults to "GBR")
+    fn parse_agent(name: &str) -> AgentRegion {
+        let (agent, region) = name.split_once('@').unwrap_or((name, "GBR"));
+        (agent.into(), region.into())
+    }
+
     /// Create an agent graph from `(input, output)` edges. The names `SOURCE` and `SINK` refer to
-    /// the corresponding special nodes; all other names are agents.
+    /// the corresponding special nodes; all other names are agents, optionally with a region (see
+    /// `parse_agent`). The processes are owned by "agent" in the region of the edge.
     fn agent_graph(edges: &[(&str, &str)]) -> AgentGraph {
         let mut graph = AgentGraph::new();
         for &(input, output) in edges {
+            let mut region_id = None;
             let [source, target] = [input, output].map(|name| {
                 let node = match name {
                     "SOURCE" => AgentGraphNode::Source,
                     "SINK" => AgentGraphNode::Sink,
-                    _ => AgentGraphNode::Agent(name.into()),
+                    _ => {
+                        let (agent_id, region) = parse_agent(name);
+                        region_id = Some(region.clone());
+                        AgentGraphNode::Agent(agent_id, region)
+                    }
                 };
                 graph
                     .node_indices()
@@ -725,7 +760,11 @@ mod tests {
             graph.add_edge(
                 source,
                 target,
-                GraphEdge::Primary(process_id.into(), "GBR".into(), "agent".into()),
+                GraphEdge::Primary(
+                    process_id.into(),
+                    region_id.expect("Edge must include an agent"),
+                    "agent".into(),
+                ),
             );
         }
         graph
@@ -746,16 +785,16 @@ mod tests {
         let order = solve_agent_order(&agent_graph(edges))
             .unwrap()
             .iter()
-            .map(ToString::to_string)
+            .map(|set| set.to_string().replace("|GBR", ""))
             .collect::<Vec<_>>();
         assert_eq!(order, expected);
     }
 
-    /// Create an `AgentSet::Cycle` from agent names and the processes that feed back, which are
-    /// owned by "agent" in the region "GBR" (see `agent_graph`)
+    /// Create an `AgentSet::Cycle` from agent names (see `parse_agent`) and the processes that
+    /// feed back, which are owned by "agent" in the region "GBR" (see `agent_graph`)
     fn cycle(agents: &[&str], feedback_processes: &[&str]) -> AgentSet {
         AgentSet::Cycle {
-            agents: agents.iter().map(|&agent| agent.into()).collect(),
+            agents: agents.iter().map(|&agent| parse_agent(agent)).collect(),
             feedback_processes: feedback_processes
                 .iter()
                 .map(|&process| (process.into(), "GBR".into(), "agent".into()))
@@ -764,7 +803,7 @@ mod tests {
     }
 
     fn single(agent: &str) -> AgentSet {
-        AgentSet::Single(agent.into())
+        AgentSet::Single(parse_agent(agent))
     }
 
     #[rstest]
@@ -814,7 +853,7 @@ mod tests {
         let graph = agent_graph(&[("a", "b"), ("b", "a")]);
         assert_error!(
             solve_agent_order(&graph),
-            "Could not find a valid order for circular dependency (a, b) between agents. \
+            "Could not find a valid order for circular dependency (a|GBR, b|GBR) between agents. \
              Check that at least one agent in this cycle has a primary process that does not \
              depend on the cycle."
         );
