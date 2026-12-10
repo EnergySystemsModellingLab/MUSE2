@@ -19,7 +19,7 @@ pub mod dispatch;
 use dispatch::DispatchRun;
 pub mod agent;
 pub mod orchestration;
-use orchestration::{collect_preset_demands_for_year, run_agents_for_year};
+use orchestration::{collect_preset_demands_for_year, run_year};
 pub mod market;
 pub mod prices;
 pub use prices::PriceMap;
@@ -131,9 +131,8 @@ pub fn run(model: &Model, output_path: &Path, debug_model: bool) -> Result<()> {
 
             // Perform agent investment
             info!("Running agent investment...");
-            let selection =
-                run_agents_for_year(model, year, &existing_assets, &prices, &mut writer)
-                    .context("Agent investment failed")?;
+            let selection = run_year(model, year, &existing_assets, &prices, &mut writer)
+                .context("Agent investment failed")?;
 
             // Calculate prices
             let new_prices =
