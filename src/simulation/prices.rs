@@ -141,7 +141,7 @@ pub fn calculate_prices(
     let mut annual_activities: Option<HashMap<AssetRef, Activity>> = None;
 
     // Iterate over market sets in reverse order
-    for market_set in model.investment_order[&year].iter().rev() {
+    for market_set in model.market_order[&year].iter().rev() {
         price_market_set(
             market_set,
             model,
@@ -1687,7 +1687,7 @@ mod tests {
             time_slice_info,
             regions: RegionMap::default(),
             user_assets: Vec::new(),
-            investment_order: HashMap::new(),
+            market_order: HashMap::new(),
             agent_order: HashMap::new(),
         };
         let mut previous = PriceMap::default();

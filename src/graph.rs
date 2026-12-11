@@ -1,6 +1,6 @@
 //! Module for creating and analysing commodity graphs
 use crate::commodity::CommodityID;
-use crate::process::{FlowDirection, Process, ProcessFlow, ProcessID, ProcessMap};
+use crate::process::{FlowDirection, ProcessID, ProcessMap};
 use crate::region::RegionID;
 use anyhow::Result;
 use indexmap::{IndexMap, IndexSet};
@@ -12,18 +12,18 @@ use std::collections::HashMap;
 use std::fs::File;
 use std::io::Write as IoWrite;
 use std::path::Path;
-use std::sync::Arc;
 
-pub mod investment;
+pub mod agents;
+pub mod markets;
 pub mod ordering;
 pub mod validate;
 
 /// A graph of commodity flows for a given region and year
-pub type CommoditiesGraph = Graph<GraphNode, GraphEdge, Directed>;
+pub type CommoditiesGraph = Graph<CommodityGraphNode, CommodityGraphEdge, Directed>;
 
 #[derive(Eq, PartialEq, Clone, Hash, derive_more::Display)]
 /// A node in the commodity graph
-pub enum GraphNode {
+pub enum CommodityGraphNode {
     /// A node representing a commodity in a specific region
     #[display("{_0} | {_1}")]
     CommodityMarket(CommodityID, RegionID),
@@ -40,7 +40,7 @@ pub enum GraphNode {
 
 #[derive(Eq, PartialEq, Clone, Hash, derive_more::Display)]
 /// An edge in the commodity graph
-pub enum GraphEdge {
+pub enum CommodityGraphEdge {
     /// An edge representing a primary flow of a process installed in the given region
     #[display("{_0} | {_1}")]
     Primary(ProcessID, RegionID),
@@ -50,36 +50,6 @@ pub enum GraphEdge {
     /// An edge representing a service demand
     #[display("DEMAND")]
     Demand,
-}
-
-/// Helper function to return a possible flow operating in the requested year
-///
-/// We are only interested in the flow directions, which are constant across years. This
-/// function checks whether the process can be operating in the target region and year and, if so,
-/// returns its flows. It considers both the commission year and the process lifetime, since a
-/// process may operate for years after its commission window. If the process cannot be operating
-/// in the target region/year, `None` is returned.
-fn get_flow_for_year(
-    process: &Process,
-    target: (RegionID, u32),
-) -> Option<Arc<IndexMap<CommodityID, ProcessFlow>>> {
-    // If its already in the map, we return it
-    if process.flows.contains_key(&target) {
-        return process.flows.get(&target).cloned();
-    }
-
-    // Otherwise we try to find one that operates in the target year. It is assumed that
-    // parameters are defined for at least the same (region, year) combinations as flows.
-    let (target_region, target_year) = target;
-    for ((region, year), value) in &process.flows {
-        if *region != target_region {
-            continue;
-        }
-        if year + process.parameters[&(region.clone(), *year)].lifetime >= target_year {
-            return Some(value.clone());
-        }
-    }
-    None
 }
 
 /// Creates a directed graph of commodity flows for a given year, covering all regions.
@@ -106,7 +76,7 @@ fn create_commodities_graph_for_year(
     for region_id in region_ids {
         let key = (region_id.clone(), year);
         for process in processes.values() {
-            let Some(flows) = get_flow_for_year(process, key.clone()) else {
+            let Some(flows) = process.flows_for_year(&key) else {
                 // Process doesn't operate in this region/year
                 continue;
             };
@@ -117,7 +87,10 @@ fn create_commodities_graph_for_year(
                 .values()
                 .filter(|flow| flow.direction() == FlowDirection::Output)
                 .map(|flow| {
-                    GraphNode::CommodityMarket(flow.commodity.id.clone(), region_id.clone())
+                    CommodityGraphNode::CommodityMarket(
+                        flow.commodity.id.clone(),
+                        region_id.clone(),
+                    )
                 })
                 .collect();
 
@@ -127,16 +100,19 @@ fn create_commodities_graph_for_year(
                 .values()
                 .filter(|flow| flow.direction() == FlowDirection::Input)
                 .map(|flow| {
-                    GraphNode::CommodityMarket(flow.commodity.id.clone(), region_id.clone())
+                    CommodityGraphNode::CommodityMarket(
+                        flow.commodity.id.clone(),
+                        region_id.clone(),
+                    )
                 })
                 .collect();
 
             // Use `Source` node if no inputs, `Sink` node if no outputs
             if inputs.is_empty() {
-                inputs.push(GraphNode::Source);
+                inputs.push(CommodityGraphNode::Source);
             }
             if outputs.is_empty() {
-                outputs.push(GraphNode::Sink);
+                outputs.push(CommodityGraphNode::Sink);
             }
 
             // Get primary output for the process
@@ -153,7 +129,7 @@ fn create_commodities_graph_for_year(
                     .entry(output.clone())
                     .or_insert_with(|| graph.add_node(output.clone()));
                 let is_primary = match &output {
-                    GraphNode::CommodityMarket(commodity_id, _) => {
+                    CommodityGraphNode::CommodityMarket(commodity_id, _) => {
                         primary_output.as_ref() == Some(commodity_id)
                     }
                     _ => false,
@@ -163,9 +139,9 @@ fn create_commodities_graph_for_year(
                     source_node_index,
                     target_node_index,
                     if is_primary {
-                        GraphEdge::Primary(process.id.clone(), region_id.clone())
+                        CommodityGraphEdge::Primary(process.id.clone(), region_id.clone())
                     } else {
-                        GraphEdge::Secondary(process.id.clone(), region_id.clone())
+                        CommodityGraphEdge::Secondary(process.id.clone(), region_id.clone())
                     },
                 );
             }
@@ -193,10 +169,13 @@ pub fn build_commodity_graphs_for_model(
 }
 
 /// Gets custom DOT attributes for edges in a commodity graph
-fn get_edge_attributes(_: &CommoditiesGraph, edge_ref: EdgeReference<GraphEdge>) -> String {
+fn get_edge_attributes(
+    _: &CommoditiesGraph,
+    edge_ref: EdgeReference<CommodityGraphEdge>,
+) -> String {
     match edge_ref.weight() {
         // Use dashed lines for secondary flows
-        GraphEdge::Secondary(..) => "style=dashed".to_string(),
+        CommodityGraphEdge::Secondary(..) => "style=dashed".to_string(),
         // Other edges use default attributes
         _ => String::new(),
     }

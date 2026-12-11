@@ -79,6 +79,36 @@ impl Process {
         self.years.contains(&year)
     }
 
+    /// Get the flows of the process if it can be operating in the requested region and year.
+    ///
+    /// We are only interested in the flow directions, which are constant across years. This
+    /// checks whether the process can be operating in the target region and year and, if so,
+    /// returns its flows. It considers both the commission year and the process lifetime, since a
+    /// process may operate for years after its commission window. If the process cannot be
+    /// operating in the target region/year, `None` is returned.
+    pub fn flows_for_year(
+        &self,
+        target: &(RegionID, u32),
+    ) -> Option<Arc<IndexMap<CommodityID, ProcessFlow>>> {
+        // If its already in the map, we return it
+        if let Some(flows) = self.flows.get(target) {
+            return Some(flows.clone());
+        }
+
+        // Otherwise we try to find one that operates in the target year. It is assumed that
+        // parameters are defined for at least the same (region, year) combinations as flows.
+        let (target_region, target_year) = target;
+        for ((region, year), value) in &self.flows {
+            if region != target_region {
+                continue;
+            }
+            if year + self.parameters[&(region.clone(), *year)].lifetime >= *target_year {
+                return Some(value.clone());
+            }
+        }
+        None
+    }
+
     /// Get the investment constraint for an agent, region and year.
     pub fn investment_constraint(
         &self,
