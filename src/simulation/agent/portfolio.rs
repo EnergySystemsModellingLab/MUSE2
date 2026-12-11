@@ -7,13 +7,18 @@ use crate::asset::{Asset, AssetCapacity, AssetRef};
 use crate::commodity::Commodity;
 use crate::model::Model;
 use crate::output::DebugDataWriter;
-use crate::process::Process;
+use crate::process::{Process, ProcessID};
 use crate::region::RegionID;
-use crate::simulation::agent::{AssetOptions, DemandMap, Selection};
+use crate::simulation::agent::{
+    AllDemandMap, AssetOptions, DemandMap, Selection, get_agent_markets, get_market_inputs,
+    update_demand_with_inputs,
+};
 use crate::simulation::prices::Prices;
 use crate::units::Capacity;
 use anyhow::{Context, Result, ensure};
+use indexmap::IndexSet;
 use itertools::chain;
+use log::debug;
 use std::sync::Arc;
 
 mod constraints;
@@ -21,6 +26,76 @@ mod optimisation;
 mod output;
 use optimisation::perform_optimisation;
 use output::write_debug_info;
+
+/// Run the portfolio algorithm for an agent in a region, for all the markets it is responsible
+/// for.
+///
+/// The agent's markets are solved in turn, with the demand for the inputs of selected assets
+/// accounted for in the markets that follow.
+///
+/// # Arguments
+///
+/// * `model` - The model
+/// * `agent` - The agent selecting assets
+/// * `region_id` - The region
+/// * `year` - Current milestone year
+/// * `demand` - Net demand profiles available to all markets
+/// * `assets` - Assets available to agents
+/// * `prices` - Commodity prices from the previous ironing-out iteration or seed dispatch
+/// * `excluded_processes` - Processes which must not be selected
+/// * `debug_writer` - Optional debug writer
+///
+/// # Returns
+///
+/// The assets selected by the agent along with their activities, or an error.
+#[allow(clippy::too_many_arguments)]
+pub fn run_agent(
+    model: &Model,
+    agent: &Agent,
+    region_id: &RegionID,
+    year: u32,
+    demand: &AllDemandMap,
+    assets: &[AssetRef],
+    prices: &Prices,
+    excluded_processes: &IndexSet<ProcessID>,
+    mut debug_writer: Option<&mut DebugDataWriter>,
+) -> Result<Selection> {
+    let mut net_demand = demand.clone();
+    let mut agent_selection = Selection::default();
+    for (commodity_id, commodity_portion) in get_agent_markets(model, agent, region_id, year) {
+        debug!(
+            "Running agent '{}' in market '{commodity_id}|{region_id}'",
+            agent.id
+        );
+        let commodity = &model.commodities[&commodity_id];
+        let (market_demand, options) = get_market_inputs(
+            model,
+            agent,
+            commodity_portion,
+            commodity,
+            region_id,
+            year,
+            &net_demand,
+            assets,
+            excluded_processes,
+        );
+        let selection = run_market(
+            model,
+            agent,
+            commodity,
+            region_id,
+            &market_demand,
+            &options,
+            prices,
+            year,
+            debug_writer.as_deref_mut(),
+        )?;
+        update_demand_with_inputs(&mut net_demand, &selection.flow_map(), &selection.assets);
+        agent_selection.extend(selection);
+    }
+
+    Ok(agent_selection)
+}
 
 /// Run the portfolio algorithm for an agent to meet its share of demand for a commodity in a
 /// region.
@@ -45,7 +120,7 @@ use output::write_debug_info;
 /// The assets selected (including retained commissioned assets) along with their activities from
 /// the optimisation, or an error. An error is also returned if demand cannot be met.
 #[allow(clippy::too_many_arguments)]
-pub fn run_agent(
+fn run_market(
     model: &Model,
     agent: &Agent,
     commodity: &Commodity,
@@ -198,7 +273,7 @@ mod tests {
 
         let dir = tempdir().unwrap();
         let mut writer = DataWriter::create(dir.path(), dir.path(), false).unwrap();
-        let result = run_agent(
+        let result = run_market(
             &model,
             agent,
             commodity,

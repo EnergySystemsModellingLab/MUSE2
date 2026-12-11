@@ -1,5 +1,6 @@
 //! Common routines for handling input data.
-use crate::graph::investment::solve_investment_order_for_model;
+use crate::graph::agents::{AgentGraph, build_agent_graphs_for_model, solve_agent_order_for_model};
+use crate::graph::markets::solve_market_order_for_model;
 use crate::graph::validate::validate_commodity_graphs_for_model;
 use crate::graph::{CommoditiesGraph, build_commodity_graphs_for_model};
 use crate::id::{HasID, ID};
@@ -302,9 +303,12 @@ pub fn load_model<P: AsRef<Path>>(model_dir: P) -> Result<Model> {
         &time_slice_info,
     )?;
 
-    // Solve investment order for each region/year
-    let investment_order =
-        solve_investment_order_for_model(&commodity_graphs, &commodities, years)?;
+    // Solve the market order for each region/year
+    let market_order = solve_market_order_for_model(&commodity_graphs, &commodities, years)?;
+
+    // Solve the order in which agents are solved for each year
+    let agent_graphs = build_agent_graphs_for_model(&processes, &agents, years);
+    let agent_order = solve_agent_order_for_model(&agent_graphs)?;
 
     let model_path = model_dir
         .as_ref()
@@ -319,21 +323,22 @@ pub fn load_model<P: AsRef<Path>>(model_dir: P) -> Result<Model> {
         time_slice_info,
         regions,
         user_assets,
-        investment_order,
+        market_order,
+        agent_order,
     };
     Ok(model)
 }
 
 /// Load commodity flow graphs for a model.
 ///
-/// Loads necessary input data and creates a graph of commodity flows for each year,
-/// where nodes are `(commodity, region)` pairs and edges are processes.
+/// Loads necessary input data and creates both standard commodity graphs and agent graphs for
+/// each year.
 ///
 /// Graphs validation is NOT performed. This ensures that graphs can be generated even when
 /// validation would fail, which may be helpful for debugging.
-pub fn load_commodity_graphs<P: AsRef<Path>>(
+pub fn load_graphs<P: AsRef<Path>>(
     model_dir: P,
-) -> Result<IndexMap<u32, CommoditiesGraph>> {
+) -> Result<(IndexMap<u32, CommoditiesGraph>, IndexMap<u32, AgentGraph>)> {
     let model_params = ModelParameters::from_path(&model_dir)?;
 
     let time_slice_info = read_time_slice_info(model_dir.as_ref())?;
@@ -349,9 +354,17 @@ pub fn load_commodity_graphs<P: AsRef<Path>>(
         &time_slice_info,
         years,
     )?;
+    let agents = read_agents(
+        model_dir.as_ref(),
+        &commodities,
+        &processes,
+        &region_ids,
+        years,
+    )?;
 
     let commodity_graphs = build_commodity_graphs_for_model(&processes, &region_ids, years);
-    Ok(commodity_graphs)
+    let agent_graphs = build_agent_graphs_for_model(&processes, &agents, years);
+    Ok((commodity_graphs, agent_graphs))
 }
 
 #[cfg(test)]

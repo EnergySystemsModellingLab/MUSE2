@@ -6,14 +6,12 @@ use indexmap::IndexSet;
 use itertools::Itertools;
 use std::fmt::Display;
 
-/// Represents a set of markets which are invested in together.
+/// Represents a set of markets, ordered for pricing.
 #[derive(PartialEq, Debug, Clone, Eq)]
 pub enum MarketSet {
-    /// Assets are selected for a single market using
-    /// [`crate::simulation::orchestration::run_agents_for_single_market`].
+    /// A single market
     Single((CommodityID, RegionID)),
-    /// Assets are selected for a group of markets which forms a cycle using
-    /// [`crate::simulation::orchestration::run_agents_for_cycle`].
+    /// A group of markets which forms a cycle
     Cycle {
         /// The markets in the cycle, in investment order
         markets: Vec<(CommodityID, RegionID)>,

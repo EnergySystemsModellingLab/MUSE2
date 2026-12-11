@@ -1,24 +1,19 @@
-//! Module for solving the investment order of commodities
-use super::{CommoditiesGraph, GraphEdge, GraphNode};
+//! Module for solving the order of markets (commodity-region pairs)
+use super::ordering::{compute_layers, feedback_edges, order_scc_nodes};
+use super::{CommoditiesGraph, CommodityGraphEdge, CommodityGraphNode};
 use crate::commodity::{CommodityMap, CommodityType};
-use crate::optimisation::{ModelError, solve_optimal};
 use crate::process::ProcessID;
 use crate::region::RegionID;
 use crate::simulation::market::MarketSet;
 use anyhow::{Context, Result};
-use highs::{Col, RowProblem, Sense};
 use indexmap::{IndexMap, IndexSet};
+use petgraph::Direction;
 use petgraph::algo::{condensation, toposort};
-use petgraph::graph::Graph;
 use petgraph::prelude::NodeIndex;
 use petgraph::visit::EdgeRef;
-use petgraph::{Directed, Direction};
 use std::collections::HashMap;
 
-/// A graph of the market sets to invest in, with no cycles
-type InvestmentGraph = Graph<MarketSet, GraphEdge, Directed>;
-
-/// Analyse a commodity graph to determine the order in which investment decisions should be made.
+/// Analyse a commodity graph to determine the order in which markets should be solved.
 ///
 /// Steps:
 /// 1. Filter the commodity graph to only include SVD/SED commodities (all edges between them,
@@ -36,7 +31,7 @@ type InvestmentGraph = Graph<MarketSet, GraphEdge, Directed>;
 /// # Returns
 /// A Vec of `MarketSet`s in the order they should be solved, with cycles grouped into
 /// `MarketSet::Cycle`s and independent sets grouped into `MarketSet::Layer`s.
-fn solve_investment_order(
+fn solve_market_order(
     graph: &CommoditiesGraph,
     commodities: &CommodityMap,
 ) -> Result<Vec<MarketSet>> {
@@ -67,13 +62,13 @@ fn solve_investment_order(
     let order = toposort(&investment_graph, None).unwrap();
 
     // Compute layers for investment
-    Ok(compute_layers(&investment_graph, &order))
+    Ok(compute_layers(&investment_graph, &order, MarketSet::Layer))
 }
 
 /// Whether a commodity graph node is an SVD/SED commodity (i.e. one that is invested in)
-fn is_market(node: &GraphNode, commodities: &CommodityMap) -> bool {
+fn is_market(node: &CommodityGraphNode, commodities: &CommodityMap) -> bool {
     match node {
-        GraphNode::CommodityMarket(commodity_id, _) => matches!(
+        CommodityGraphNode::CommodityMarket(commodity_id, _) => matches!(
             commodities[commodity_id].kind,
             CommodityType::ServiceDemand | CommodityType::SupplyEqualsDemand
         ),
@@ -89,7 +84,7 @@ fn to_market_set(graph: &CommoditiesGraph, scc: &[NodeIndex]) -> MarketSet {
     // Function to look up a node in the commodity graph and get its (commodity, region) pair.
     // All nodes are commodities, because `filter_map` only kept SVD/SED commodity nodes.
     let market = |&idx: &NodeIndex| match &graph[idx] {
-        GraphNode::CommodityMarket(commodity_id, region_id) => {
+        CommodityGraphNode::CommodityMarket(commodity_id, region_id) => {
             (commodity_id.clone(), region_id.clone())
         }
         _ => panic!("Strongly connected components should only contain commodities"),
@@ -116,17 +111,10 @@ fn find_feedback_processes(
     graph: &CommoditiesGraph,
     scc: &[NodeIndex],
 ) -> IndexSet<(ProcessID, RegionID)> {
-    scc.iter()
-        .enumerate()
-        // Get edges into each market from markets earlier in the order
-        .flat_map(|(i, &idx)| {
-            graph
-                .edges_directed(idx, Direction::Incoming)
-                .filter(move |edge| scc[..i].contains(&edge.source()))
-        })
+    feedback_edges(graph, scc)
         // Keep the processes for which these are primary outputs
-        .filter_map(|edge| match edge.weight() {
-            GraphEdge::Primary(process_id, region_id) => {
+        .filter_map(|edge| match edge {
+            CommodityGraphEdge::Primary(process_id, region_id) => {
                 Some((process_id.clone(), region_id.clone()))
             }
             _ => None,
@@ -141,7 +129,7 @@ fn find_feedback_processes(
 /// algorithm can treat them as near-acyclic chains, minimising potential disruption.
 ///
 /// To rank the markets, we construct a mixed integer linear program (MILP). This MILP is adapted
-/// from the classical Linear Ordering Problem:
+/// from the classical Linear Ordering Problem, and is built and solved by [`order_scc_nodes`]:
 ///
 /// Marti, Rafael, and G Reinelt.
 /// The Linear Ordering Problem: Exact and Heuristic Methods in Combinatorial Optimization.
@@ -157,7 +145,7 @@ fn find_feedback_processes(
 ///   feedback process, i.e. one whose inputs from within the SCC all appear after the market in the
 ///   order. Producers with no inputs from within the SCC always qualify. This ensures that every
 ///   market still has a producer when feedback processes are excluded in the second investment
-///   pass (see [`crate::simulation::orchestration::run_agents_for_cycle`]).
+///   pass (see [`crate::simulation::orchestration::run_cycle`]).
 /// * The objective minimises the number of “forward” edges (edges that would point from an earlier
 ///   market to a later one), counted within the original SCC and treated as unit penalties. A small
 ///   bias (<1) is added to nudge exporters earlier without outweighing the main objective (a bias
@@ -241,7 +229,6 @@ fn find_feedback_processes(
 /// `scc` holds the commodity graph indices of the SCC's markets, and is sorted in place into the
 /// final order. An error is returned if the MILP cannot be solved (e.g. if the SCC has no supply
 /// from outside it).
-#[allow(clippy::too_many_lines)]
 fn order_scc(
     graph: &CommoditiesGraph,
     commodities: &CommodityMap,
@@ -249,9 +236,6 @@ fn order_scc(
 ) -> Result<()> {
     const EXTERNAL_BIAS: f64 = 0.1;
     let n = scc.len();
-    if n < 2 {
-        return Ok(());
-    }
 
     // Build a fast lookup from commodity graph index to position in the SCC slice.
     let index_position: HashMap<_, _> = scc
@@ -291,118 +275,35 @@ fn order_scc(
         }
     }
 
-    // Build a MILP whose binary variables x[i][j] indicate "i is ordered before j".
-    // Objective: minimise Σ penalty[i][j] · x[i][j], so forward edges (and the export bias) add cost.
-    let mut problem = RowProblem::default();
-    let mut vars: Vec<Vec<Option<Col>>> = vec![vec![None; n]; n];
-    for (i, row) in vars.iter_mut().enumerate() {
-        for (j, slot) in row.iter_mut().enumerate() {
-            if i == j {
-                continue;
-            }
-            let cost = penalties[i][j];
-
-            // Create binary variable x[i][j]
-            *slot = Some(problem.add_integer_column(cost, 0..=1));
-        }
-    }
-
-    // Enforce antisymmetry: for each pair (i, j), exactly one of x[i][j] and x[j][i] is 1.
-    // i.e. if i comes before j, then j cannot come before i.
-    for (i, row) in vars.iter().enumerate() {
-        for (j, _) in row.iter().enumerate().skip(i + 1) {
-            let Some(x_ij) = vars[i][j] else { continue };
-            let Some(x_ji) = vars[j][i] else { continue };
-            problem.add_row(1.0..=1.0, [(x_ij, 1.0), (x_ji, 1.0)]);
-        }
-    }
-
-    // Enforce transitivity to avoid 3-cycles: x[i][j] + x[j][k] + x[k][i] ≤ 2.
-    // i.e. if i comes before j and j comes before k, then k cannot come before i.
-    for (i, row) in vars.iter().enumerate() {
-        for j in 0..row.len() {
-            if i == j {
-                continue;
-            }
-            for k in 0..vars.len() {
-                if i == k || j == k {
-                    continue;
+    // Group each market's primary producers by process, collecting the positions of each
+    // producer's inputs from within the SCC (excluding the market itself)
+    let producers: Vec<Vec<Vec<usize>>> = scc
+        .iter()
+        .enumerate()
+        .map(|(i, &idx)| {
+            let mut producers: IndexMap<&CommodityGraphEdge, Vec<usize>> = IndexMap::new();
+            for edge in graph.edges_directed(idx, Direction::Incoming) {
+                if matches!(edge.weight(), CommodityGraphEdge::Primary(..)) {
+                    let input_position = index_position.get(&edge.source()).filter(|&&j| j != i);
+                    producers
+                        .entry(edge.weight())
+                        .or_default()
+                        .extend(input_position);
                 }
-                let Some(x_ij) = vars[i][j] else { continue };
-                let Some(x_jk) = vars[j][k] else { continue };
-                let Some(x_ki) = vars[k][i] else { continue };
-                problem.add_row(..=2.0, [(x_ij, 1.0), (x_jk, 1.0), (x_ki, 1.0)]);
             }
-        }
-    }
+            producers.into_values().collect()
+        })
+        .collect();
 
-    // Every market must keep at least one primary producer which isn't a feedback process, i.e.
-    // whose inputs from within the SCC all come after the market in the order
-    for (i, &idx) in scc.iter().enumerate() {
-        // Group the market's primary producers by process, collecting the positions of each
-        // producer's inputs from within the SCC (excluding the market itself)
-        let mut producers: IndexMap<&GraphEdge, Vec<usize>> = IndexMap::new();
-        for edge in graph.edges_directed(idx, Direction::Incoming) {
-            if matches!(edge.weight(), GraphEdge::Primary(..)) {
-                let input_position = index_position.get(&edge.source()).filter(|&&j| j != i);
-                producers
-                    .entry(edge.weight())
-                    .or_default()
-                    .extend(input_position);
-            }
-        }
-
-        // Skip markets with a producer that has no inputs from within the SCC (as it can never be a
-        // feedback process), or with no primary producers at all
-        if producers.is_empty() || producers.values().any(Vec::is_empty) {
-            continue;
-        }
-
-        // Add a binary variable y for each producer, which can only be 1 if market i comes before
-        // all of the producer's inputs. At least one y must be 1.
-        let mut producer_terms = Vec::new();
-        for inputs in producers.values() {
-            let y = problem.add_integer_column(0.0, 0..=1);
-            for &j in inputs {
-                // y <= x[i][j]
-                problem.add_row(0.0.., [(vars[i][j].unwrap(), 1.0), (y, -1.0)]);
-            }
-            producer_terms.push((y, 1.0));
-        }
-        problem.add_row(1.0.., producer_terms);
-    }
-
-    // Solve model
-    let model = problem.optimise(Sense::Minimise);
-    let solved = solve_optimal(model)
-        .map_err(ModelError::into_anyhow)
-        .with_context(|| {
-            format!(
-                "Could not find a valid investment order for circular dependency {}. \
-                Check that at least one market in this cycle can be supplied by a process that \
-                does not depend on the cycle.",
-                to_market_set(graph, scc)
-            )
-        })?;
-    let solution = solved.get_solution();
-
-    // Score each market by the number of "wins" it achieves (times it must precede another).
-    let mut wins = vec![0usize; n];
-    for (i, row) in vars.iter().enumerate() {
-        for (j, var) in row.iter().enumerate() {
-            if i == j {
-                continue;
-            }
-            if var.is_some_and(|col| solution[col] > 0.5) {
-                wins[i] += 1;
-            }
-        }
-    }
-
-    // Sort by descending win count; break ties on the original index so equal-score nodes keep
-    // their relative order.
-    let mut order: Vec<usize> = (0..n).collect();
-    order.sort_by(|&a, &b| wins[b].cmp(&wins[a]).then_with(|| a.cmp(&b)));
+    // Solve for the order of the markets
+    let order = order_scc_nodes(&penalties, &producers).with_context(|| {
+        format!(
+            "Could not find a valid investment order for circular dependency {}. \
+            Check that at least one market in this cycle can be supplied by a process that \
+            does not depend on the cycle.",
+            to_market_set(graph, scc)
+        )
+    })?;
 
     // Rewrite the SCC in the new order
     let ordered: Vec<_> = order.into_iter().map(|i| scc[i]).collect();
@@ -411,92 +312,7 @@ fn order_scc(
     Ok(())
 }
 
-/// Compute layers of market sets from the topological order
-///
-/// This function works by computing the rank of each node in the graph based on the longest path
-/// from any root node to that node. Any nodes with the same rank are independent and can be solved
-/// in parallel. Nodes with different rank must be solved in order from highest rank (leaf nodes)
-/// to lowest rank (root nodes).
-///
-/// This function computes the ranks of each node, groups nodes by rank, and then produces a final
-/// ordered Vec of `MarketSet`s which gives the order in which to solve the investment decisions.
-///
-/// Market sets with the same rank (i.e., can be solved in parallel) are grouped into
-/// `MarketSet::Layer`. Market sets that are alone in their rank remain as-is (i.e. either
-/// `Single` or `Cycle`). `Layer`s can contain a mix of `Single` and `Cycle` market sets.
-///
-/// For example, given the following graph:
-///
-/// ```text
-///     A
-///    / \
-///   B   C
-///  / \   \
-/// D   E   F
-/// ```
-///
-/// Rank 0: A -> `MarketSet::Single`
-/// Rank 1: B, C -> `MarketSet::Layer`
-/// Rank 2: D, E, F -> `MarketSet::Layer`
-///
-/// These are returned as a `Vec<MarketSet>` from highest rank to lowest (i.e. the D, E, F layer
-/// first, then the B, C layer, then the singleton A).
-///
-/// Arguments:
-/// * `graph` - The investment graph. Any cycles in the graph MUST have already been compressed.
-///   This will be necessary anyway as computing a topological sort to obtain the `order` requires
-///   an acyclic graph.
-/// * `order` - The topological order of the graph nodes. Computed using `petgraph::algo::toposort`.
-///
-/// Returns:
-/// A Vec of `MarketSet`s in the order they should be solved, with independent sets grouped into
-/// `MarketSet::Layer`s.
-fn compute_layers(graph: &InvestmentGraph, order: &[NodeIndex]) -> Vec<MarketSet> {
-    // Initialize all ranks to 0
-    let mut ranks: HashMap<_, usize> = graph.node_indices().map(|n| (n, 0)).collect();
-
-    // Calculate the rank of each node by traversing in topological order
-    // The algorithm works by iterating through each node in topological order and updating the ranks
-    // of its neighbors to be at least one more than the current node's rank.
-    for &u in order {
-        let current_rank = ranks[&u];
-        for v in graph.neighbors_directed(u, Direction::Outgoing) {
-            if let Some(r) = ranks.get_mut(&v) {
-                *r = (*r).max(current_rank + 1);
-            }
-        }
-    }
-
-    // Group nodes by rank
-    let max_rank = ranks.values().copied().max().unwrap_or(0);
-    let mut groups: Vec<Vec<MarketSet>> = vec![Vec::new(); max_rank + 1];
-    for node_idx in order {
-        let rank = ranks[node_idx];
-        let w = graph.node_weight(*node_idx).unwrap().clone();
-        groups[rank].push(w);
-    }
-
-    // Produce final ordered Vec<MarketSet>: ranks descending (leaf-first),
-    // compressing equal-rank nodes into an MarketSet::Layer.
-    let mut result = Vec::new();
-    for mut items in groups.into_iter().rev() {
-        if items.is_empty() {
-            unreachable!("Should be no gaps in the ranking")
-        }
-        // If only one MarketSet in the group, we do not need to compress into a layer, so just
-        // push the single item (this item may be a `Single` or `Cycle`).
-        if items.len() == 1 {
-            result.push(items.remove(0));
-        // Otherwise, create a layer. The items within the layer may be a mix of `Single` or `Cycle`.
-        } else {
-            result.push(MarketSet::Layer(items));
-        }
-    }
-
-    result
-}
-
-/// Determine investment ordering for each year
+/// Determine the market order for each year
 ///
 /// # Arguments
 ///
@@ -508,18 +324,18 @@ fn compute_layers(graph: &InvestmentGraph, order: &[NodeIndex]) -> Vec<MarketSet
 /// A map from `year` to the ordered list of `MarketSet`s for investment decisions. The
 /// ordering ensures that leaf-node `MarketSet`s (those with no outgoing edges) are solved
 /// first.
-pub fn solve_investment_order_for_model(
+pub fn solve_market_order_for_model(
     commodity_graphs: &IndexMap<u32, CommoditiesGraph>,
     commodities: &CommodityMap,
     years: &[u32],
 ) -> Result<HashMap<u32, Vec<MarketSet>>> {
-    let mut investment_orders = HashMap::new();
+    let mut market_orders = HashMap::new();
     for year in years {
         let graph = &commodity_graphs[year];
-        let order = solve_investment_order(graph, commodities)?;
-        investment_orders.insert(*year, order);
+        let order = solve_market_order(graph, commodities)?;
+        market_orders.insert(*year, order);
     }
-    Ok(investment_orders)
+    Ok(market_orders)
 }
 
 #[cfg(test)]
@@ -535,7 +351,8 @@ mod tests {
     fn add_edges(graph: &mut CommoditiesGraph, region_id: &str, edges: &[(&str, &str)]) {
         for &(input, output) in edges {
             let [source, target] = [input, output].map(|commodity_id| {
-                let node = GraphNode::CommodityMarket(commodity_id.into(), region_id.into());
+                let node =
+                    CommodityGraphNode::CommodityMarket(commodity_id.into(), region_id.into());
                 graph
                     .node_indices()
                     .find(|&idx| graph[idx] == node)
@@ -545,7 +362,7 @@ mod tests {
             graph.add_edge(
                 source,
                 target,
-                GraphEdge::Primary(process_id.into(), region_id.into()),
+                CommodityGraphEdge::Primary(process_id.into(), region_id.into()),
             );
         }
     }
@@ -591,7 +408,7 @@ mod tests {
         );
         let commodities = commodity_map(&["A", "B", "C", "X", "Y"], &[]);
 
-        let result = solve_investment_order(&graph, &commodities).unwrap();
+        let result = solve_market_order(&graph, &commodities).unwrap();
 
         // X is downstream of the cycle, so comes first, and Y is upstream, so comes last. The order
         // within the cycle corresponds to the example in the doc comment. Note that C should be
@@ -608,13 +425,13 @@ mod tests {
     }
 
     #[test]
-    fn solve_investment_order_linear_graph() {
+    fn solve_market_order_linear_graph() {
         // Create a simple linear graph: A -> B -> C
         let mut graph = CommoditiesGraph::new();
         add_edges(&mut graph, "GBR", &[("A", "B"), ("B", "C")]);
         let commodities = commodity_map(&["A", "B"], &["C"]);
 
-        let result = solve_investment_order(&graph, &commodities).unwrap();
+        let result = solve_market_order(&graph, &commodities).unwrap();
 
         // Expected order: C, B, A (leaf nodes first)
         // No cycles or layers, so all market sets should be `Single`
@@ -624,7 +441,7 @@ mod tests {
     #[rstest]
     #[case::sed_input(CommodityType::SupplyEqualsDemand)]
     #[case::oth_input(CommodityType::Other)]
-    fn solve_investment_order_cyclic_graph(#[case] x_kind: CommodityType) {
+    fn solve_market_order_cyclic_graph(#[case] x_kind: CommodityType) {
         // Create a simple cyclic graph: X -> A -> B -> A
         let mut graph = CommoditiesGraph::new();
         add_edges(&mut graph, "GBR", &[("X", "A"), ("A", "B"), ("B", "A")]);
@@ -635,7 +452,7 @@ mod tests {
         };
         commodities.insert("X".into(), Arc::new(x));
 
-        let result = solve_investment_order(&graph, &commodities).unwrap();
+        let result = solve_market_order(&graph, &commodities).unwrap();
 
         // The first market set should be a `Cycle` containing both commodities. B must come first,
         // as its only producer consumes A, so A's producer that consumes B is a feedback process.
@@ -643,14 +460,14 @@ mod tests {
     }
 
     #[test]
-    fn solve_investment_order_closed_cycle() {
+    fn solve_market_order_closed_cycle() {
         // Create a cyclic graph with no supply from outside the cycle: A -> B -> A
         let mut graph = CommoditiesGraph::new();
         add_edges(&mut graph, "GBR", &[("A", "B"), ("B", "A")]);
         let commodities = commodity_map(&["A", "B"], &[]);
 
         assert_error!(
-            solve_investment_order(&graph, &commodities),
+            solve_market_order(&graph, &commodities),
             "Could not find a valid investment order for circular dependency (A|GBR, B|GBR). \
              Check that at least one market in this cycle can be supplied by a process that does \
              not depend on the cycle."
@@ -658,7 +475,7 @@ mod tests {
     }
 
     #[test]
-    fn solve_investment_order_multi_input_producer() {
+    fn solve_market_order_multi_input_producer() {
         // Create a cycle where A is produced from B and C by a single process, B and C are produced
         // from A, and B and C are also produced from X (outside the cycle)
         let mut graph = CommoditiesGraph::new();
@@ -668,18 +485,22 @@ mod tests {
             &[("A", "B"), ("A", "C"), ("X", "B"), ("X", "C")],
         );
         let [a, b, c] = ["A", "B", "C"].map(|id| {
-            let node = GraphNode::CommodityMarket(id.into(), "GBR".into());
+            let node = CommodityGraphNode::CommodityMarket(id.into(), "GBR".into());
             graph
                 .node_indices()
                 .find(|&idx| graph[idx] == node)
                 .unwrap()
         });
         for input in [b, c] {
-            graph.add_edge(input, a, GraphEdge::Primary("BC_to_A".into(), "GBR".into()));
+            graph.add_edge(
+                input,
+                a,
+                CommodityGraphEdge::Primary("BC_to_A".into(), "GBR".into()),
+            );
         }
         let commodities = commodity_map(&["A", "B", "C", "X"], &[]);
 
-        let result = solve_investment_order(&graph, &commodities).unwrap();
+        let result = solve_market_order(&graph, &commodities).unwrap();
 
         // A must come before both B and C, so that its only producer is not a feedback process
         let MarketSet::Cycle {
@@ -700,7 +521,7 @@ mod tests {
     }
 
     #[test]
-    fn solve_investment_order_layered_graph() {
+    fn solve_market_order_layered_graph() {
         // Create a graph with layers:
         //     A
         //    / \
@@ -715,7 +536,7 @@ mod tests {
         );
         let commodities = commodity_map(&["A", "B", "C"], &["D"]);
 
-        let result = solve_investment_order(&graph, &commodities).unwrap();
+        let result = solve_market_order(&graph, &commodities).unwrap();
 
         // Expected order: D, Layer(B, C), A
         assert_eq!(
@@ -729,14 +550,14 @@ mod tests {
     }
 
     #[test]
-    fn solve_investment_order_multiple_regions() {
+    fn solve_market_order_multiple_regions() {
         // Create a single graph spanning two regions, each with a linear chain A -> B -> C
         let mut graph = CommoditiesGraph::new();
         add_edges(&mut graph, "GBR", &[("A", "B"), ("B", "C")]);
         add_edges(&mut graph, "FRA", &[("A", "B"), ("B", "C")]);
         let commodities = commodity_map(&["A", "B"], &["C"]);
 
-        let result = solve_investment_order(&graph, &commodities).unwrap();
+        let result = solve_market_order(&graph, &commodities).unwrap();
 
         // Expected order: Should have three layers, each with two commodities (one per region)
         let layer = |commodity_id: &str| {

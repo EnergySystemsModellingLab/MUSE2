@@ -1,5 +1,5 @@
 //! Module for validating commodity graphs
-use super::{CommoditiesGraph, GraphEdge, GraphNode};
+use super::{CommoditiesGraph, CommodityGraphEdge, CommodityGraphNode};
 use crate::commodity::{CommodityMap, CommodityType};
 use crate::process::{Process, ProcessMap};
 use crate::region::RegionID;
@@ -35,9 +35,11 @@ fn prepare_commodities_graph_for_validation(
     filtered_graph.retain_edges(|graph, edge_idx| {
         // Get the process/region for the edge
         let (process_id, region_id) = match graph.edge_weight(edge_idx).unwrap() {
-            GraphEdge::Primary(process_id, region_id)
-            | GraphEdge::Secondary(process_id, region_id) => (process_id, region_id),
-            GraphEdge::Demand => panic!("Demand edges should not be present in the base graph"),
+            CommodityGraphEdge::Primary(process_id, region_id)
+            | CommodityGraphEdge::Secondary(process_id, region_id) => (process_id, region_id),
+            CommodityGraphEdge::Demand => {
+                panic!("Demand edges should not be present in the base graph")
+            }
         };
         let process = &processes[process_id];
 
@@ -50,19 +52,23 @@ fn prepare_commodities_graph_for_validation(
     // We add an edge to the `Demand` node for each (commodity, region) pair that has positive
     // demand for this year and time slice selection
     // NOTE: we only do this for commodities with the same time_slice_level as the selection
-    let demand_node_index = filtered_graph.add_node(GraphNode::Demand);
+    let demand_node_index = filtered_graph.add_node(CommodityGraphNode::Demand);
     for (commodity_id, commodity) in commodities {
         for ((region_id, dem_year, dem_ts_sel), &flow) in &commodity.demand {
             if *dem_year != year || dem_ts_sel != time_slice_selection || flow <= Flow(0.0) {
                 continue;
             }
             let commodity_node =
-                GraphNode::CommodityMarket(commodity_id.clone(), region_id.clone());
+                CommodityGraphNode::CommodityMarket(commodity_id.clone(), region_id.clone());
             let commodity_node_index = filtered_graph
                 .node_indices()
                 .find(|&idx| filtered_graph.node_weight(idx) == Some(&commodity_node))
                 .unwrap_or_else(|| filtered_graph.add_node(commodity_node));
-            filtered_graph.add_edge(commodity_node_index, demand_node_index, GraphEdge::Demand);
+            filtered_graph.add_edge(
+                commodity_node_index,
+                demand_node_index,
+                CommodityGraphEdge::Demand,
+            );
         }
     }
 
@@ -116,7 +122,7 @@ fn validate_commodities_graph(
     for node_idx in graph.node_indices() {
         // Get the commodity ID and region for the node
         let graph_node = graph.node_weight(node_idx).unwrap();
-        let GraphNode::CommodityMarket(commodity_id, region_id) = graph_node else {
+        let CommodityGraphNode::CommodityMarket(commodity_id, region_id) = graph_node else {
             // Skip special nodes
             continue;
         };
@@ -143,7 +149,7 @@ fn validate_commodities_graph(
                 // Cannot have outgoing `Primary`/`Secondary` (non-`Demand`) edges
                 let has_non_demand_outgoing = graph
                     .edges_directed(node_idx, petgraph::Direction::Outgoing)
-                    .any(|edge| edge.weight() != &GraphEdge::Demand);
+                    .any(|edge| edge.weight() != &CommodityGraphEdge::Demand);
                 ensure!(
                     !has_non_demand_outgoing,
                     "SVD commodity {commodity_id} in region {region_id} cannot be an input to a process"
@@ -152,7 +158,7 @@ fn validate_commodities_graph(
                 // If it has `Demand` edges, it must have at least one producer
                 let has_demand_edges = graph
                     .edges_directed(node_idx, petgraph::Direction::Outgoing)
-                    .any(|edge| edge.weight() == &GraphEdge::Demand);
+                    .any(|edge| edge.weight() == &CommodityGraphEdge::Demand);
                 if has_demand_edges {
                     ensure!(
                         has_incoming,
@@ -249,21 +255,30 @@ mod tests {
         commodities.insert("C".into(), Arc::new(svd_commodity));
 
         // Build valid graph: A(OTH) -> B(SED) -> C(SVD) ->D(DEMAND)
-        let node_a = graph.add_node(GraphNode::CommodityMarket("A".into(), "GBR".into()));
-        let node_b = graph.add_node(GraphNode::CommodityMarket("B".into(), "GBR".into()));
-        let node_c = graph.add_node(GraphNode::CommodityMarket("C".into(), "GBR".into()));
-        let node_d = graph.add_node(GraphNode::Demand);
+        let node_a = graph.add_node(CommodityGraphNode::CommodityMarket(
+            "A".into(),
+            "GBR".into(),
+        ));
+        let node_b = graph.add_node(CommodityGraphNode::CommodityMarket(
+            "B".into(),
+            "GBR".into(),
+        ));
+        let node_c = graph.add_node(CommodityGraphNode::CommodityMarket(
+            "C".into(),
+            "GBR".into(),
+        ));
+        let node_d = graph.add_node(CommodityGraphNode::Demand);
         graph.add_edge(
             node_a,
             node_b,
-            GraphEdge::Primary("process1".into(), "GBR".into()),
+            CommodityGraphEdge::Primary("process1".into(), "GBR".into()),
         );
         graph.add_edge(
             node_b,
             node_c,
-            GraphEdge::Primary("process2".into(), "GBR".into()),
+            CommodityGraphEdge::Primary("process2".into(), "GBR".into()),
         );
-        graph.add_edge(node_c, node_d, GraphEdge::Demand);
+        graph.add_edge(node_c, node_d, CommodityGraphEdge::Demand);
 
         // Validate the graph at DayNight level
         validate_commodities_graph(&graph, &commodities, TimeSliceLevel::Annual).unwrap();
@@ -284,18 +299,27 @@ mod tests {
         commodities.insert("C".into(), Arc::new(other_commodity));
 
         // Build invalid graph: C(OTH) -> A(SVD) -> B(SED) - SVD cannot be consumed
-        let node_c = graph.add_node(GraphNode::CommodityMarket("C".into(), "GBR".into()));
-        let node_a = graph.add_node(GraphNode::CommodityMarket("A".into(), "GBR".into()));
-        let node_b = graph.add_node(GraphNode::CommodityMarket("B".into(), "GBR".into()));
+        let node_c = graph.add_node(CommodityGraphNode::CommodityMarket(
+            "C".into(),
+            "GBR".into(),
+        ));
+        let node_a = graph.add_node(CommodityGraphNode::CommodityMarket(
+            "A".into(),
+            "GBR".into(),
+        ));
+        let node_b = graph.add_node(CommodityGraphNode::CommodityMarket(
+            "B".into(),
+            "GBR".into(),
+        ));
         graph.add_edge(
             node_c,
             node_a,
-            GraphEdge::Primary("process1".into(), "GBR".into()),
+            CommodityGraphEdge::Primary("process1".into(), "GBR".into()),
         );
         graph.add_edge(
             node_a,
             node_b,
-            GraphEdge::Primary("process2".into(), "GBR".into()),
+            CommodityGraphEdge::Primary("process2".into(), "GBR".into()),
         );
 
         // Validate the graph at DayNight level
@@ -314,9 +338,12 @@ mod tests {
         commodities.insert("A".into(), Arc::new(svd_commodity));
 
         // Build invalid graph: A(SVD) -> B(DEMAND) - SVD must be produced
-        let node_a = graph.add_node(GraphNode::CommodityMarket("A".into(), "GBR".into()));
-        let node_b = graph.add_node(GraphNode::Demand);
-        graph.add_edge(node_a, node_b, GraphEdge::Demand);
+        let node_a = graph.add_node(CommodityGraphNode::CommodityMarket(
+            "A".into(),
+            "GBR".into(),
+        ));
+        let node_b = graph.add_node(CommodityGraphNode::Demand);
+        graph.add_edge(node_a, node_b, CommodityGraphEdge::Demand);
 
         // Validate the graph at DayNight level
         assert_error!(
@@ -335,12 +362,18 @@ mod tests {
         commodities.insert("B".into(), Arc::new(sed_commodity));
 
         // Build invalid graph: B(SED) -> A(SED)
-        let node_a = graph.add_node(GraphNode::CommodityMarket("A".into(), "GBR".into()));
-        let node_b = graph.add_node(GraphNode::CommodityMarket("B".into(), "GBR".into()));
+        let node_a = graph.add_node(CommodityGraphNode::CommodityMarket(
+            "A".into(),
+            "GBR".into(),
+        ));
+        let node_b = graph.add_node(CommodityGraphNode::CommodityMarket(
+            "B".into(),
+            "GBR".into(),
+        ));
         graph.add_edge(
             node_b,
             node_a,
-            GraphEdge::Primary("process1".into(), "GBR".into()),
+            CommodityGraphEdge::Primary("process1".into(), "GBR".into()),
         );
 
         // Validate the graph at DayNight level
@@ -364,18 +397,27 @@ mod tests {
         commodities.insert("C".into(), Arc::new(sed_commodity));
 
         // Build invalid graph: B(SED) -> A(OTH) -> C(SED)
-        let node_a = graph.add_node(GraphNode::CommodityMarket("A".into(), "GBR".into()));
-        let node_b = graph.add_node(GraphNode::CommodityMarket("B".into(), "GBR".into()));
-        let node_c = graph.add_node(GraphNode::CommodityMarket("C".into(), "GBR".into()));
+        let node_a = graph.add_node(CommodityGraphNode::CommodityMarket(
+            "A".into(),
+            "GBR".into(),
+        ));
+        let node_b = graph.add_node(CommodityGraphNode::CommodityMarket(
+            "B".into(),
+            "GBR".into(),
+        ));
+        let node_c = graph.add_node(CommodityGraphNode::CommodityMarket(
+            "C".into(),
+            "GBR".into(),
+        ));
         graph.add_edge(
             node_b,
             node_a,
-            GraphEdge::Primary("process1".into(), "GBR".into()),
+            CommodityGraphEdge::Primary("process1".into(), "GBR".into()),
         );
         graph.add_edge(
             node_a,
             node_c,
-            GraphEdge::Primary("process2".into(), "GBR".into()),
+            CommodityGraphEdge::Primary("process2".into(), "GBR".into()),
         );
 
         // Validate the graph at DayNight level

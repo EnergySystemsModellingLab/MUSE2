@@ -2,6 +2,7 @@
 use crate::agent::AgentMap;
 use crate::asset::UserAsset;
 use crate::commodity::{CommodityID, CommodityMap};
+use crate::graph::agents::AgentSet;
 use crate::process::ProcessMap;
 use crate::region::{Region, RegionID, RegionMap};
 use crate::simulation::market::MarketSet;
@@ -36,8 +37,11 @@ pub struct Model {
     pub regions: RegionMap,
     /// User-defined assets
     pub user_assets: Vec<UserAsset>,
-    /// Commodity ordering for each milestone year
-    pub investment_order: HashMap<u32, Vec<MarketSet>>,
+    /// Commodity ordering for each milestone year, used for pricing and to order the markets of
+    /// each agent
+    pub market_order: HashMap<u32, Vec<MarketSet>>,
+    /// Order in which agents are solved for each milestone year
+    pub agent_order: HashMap<u32, Vec<AgentSet>>,
 }
 
 impl Model {
