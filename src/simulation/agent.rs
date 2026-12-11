@@ -145,6 +145,16 @@ pub struct AssetOptions {
     pub total_limits: HashMap<ProcessID, Capacity>,
 }
 
+impl AssetOptions {
+    /// Add the options available for another market
+    pub fn extend(&mut self, other: AssetOptions) {
+        self.existing.extend(other.existing);
+        self.processes.extend(other.processes);
+        self.addition_limits.extend(other.addition_limits);
+        self.total_limits.extend(other.total_limits);
+    }
+}
+
 /// Demand for a given combination of commodity, region and time-slice selection
 pub type AllDemandMap = IndexMap<(CommodityID, RegionID, TimeSliceSelection), Flow>;
 
@@ -387,59 +397,47 @@ pub fn collect_agent_limits(
     (addition_limits, total_limits)
 }
 
-/// Update net demand map with flows from a set of assets
+/// Update the demand map with the output flows of a set of assets only.
 ///
-/// Non-primary output flows are ignored. This way, demand profiles aren't affected by production
-/// of side-products from other assets. The result is that all commodity demands must be met by
-/// assets with that commodity as their primary output. Effectively, agents do not see production of
-/// side-products from other assets when making investment decisions.
-///
-/// TODO: this is a very flawed approach. The proper solution might be for agents to consider
-/// multiple commodities simultaneously, but that would require substantial work to implement.
-pub fn update_demand_with_flows(demand: &mut AllDemandMap, flows: &FlowMap, assets: &[AssetRef]) {
-    apply_flows_to_demand(demand, flows, assets, true);
+/// This reduces demand by the production of the assets, including any secondary outputs. It should
+/// only be applied to the demand seen by the agent which owns the assets: production by one agent
+/// must not meet the demand of another.
+pub fn update_demand_with_outputs(demand: &mut AllDemandMap, flows: &FlowMap, assets: &[AssetRef]) {
+    apply_flows_to_demand(demand, flows, assets, |flow| flow > Flow(0.0));
 }
 
 /// Update the demand map with the input flows of a set of assets only.
 ///
-/// Unlike [`update_demand_with_flows`], production of primary outputs does not reduce demand. This
-/// way, all agents responsible for a market see the same demand and take their own portion of it,
+/// This increases demand by the consumption of the assets. As production does not reduce demand,
+/// all agents responsible for a market see the same demand and take their own portion of it,
 /// regardless of whether the agents sharing the market have already been solved.
 pub fn update_demand_with_inputs(demand: &mut AllDemandMap, flows: &FlowMap, assets: &[AssetRef]) {
-    apply_flows_to_demand(demand, flows, assets, false);
+    apply_flows_to_demand(demand, flows, assets, |flow| flow < Flow(0.0));
 }
 
-/// Apply the flows of a set of assets to the demand map, optionally including primary outputs
+/// Apply the flows of a set of assets to the demand map, considering only those flows for which
+/// `include` returns true
 fn apply_flows_to_demand(
     demand: &mut AllDemandMap,
     flows: &FlowMap,
     assets: &[AssetRef],
-    include_primary_outputs: bool,
+    include: impl Fn(Flow) -> bool,
 ) {
     for ((asset, commodity_id, time_slice), flow) in flows {
-        if assets.contains(asset) {
-            // Only consider input flows and (optionally) output flows from the primary output
-            // commodity (excluding secondary outputs)
-            if (flow < &Flow(0.0))
-                || (include_primary_outputs
-                    && asset
-                        .primary_output()
-                        .is_some_and(|p| &p.commodity.id == commodity_id))
-            {
-                let level = asset
-                    .get_flow(commodity_id)
-                    .unwrap()
-                    .commodity
-                    .time_slice_level;
-                let selection = level.containing_selection(time_slice);
-                let key = (commodity_id.clone(), asset.region_id().clone(), selection);
-                // Note: we use the negative of the flow as input flows are negative in the flow map.
-                // Net demand may become negative, representing a surplus.
-                demand
-                    .entry(key)
-                    .and_modify(|value| *value -= *flow)
-                    .or_insert(-*flow);
-            }
+        if assets.contains(asset) && include(*flow) {
+            let level = asset
+                .get_flow(commodity_id)
+                .unwrap()
+                .commodity
+                .time_slice_level;
+            let selection = level.containing_selection(time_slice);
+            let key = (commodity_id.clone(), asset.region_id().clone(), selection);
+            // Note: we use the negative of the flow as input flows are negative in the flow map.
+            // Net demand may become negative, representing a surplus.
+            demand
+                .entry(key)
+                .and_modify(|value| *value -= *flow)
+                .or_insert(-*flow);
         }
     }
 }

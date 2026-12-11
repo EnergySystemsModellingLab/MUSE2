@@ -415,6 +415,21 @@ impl PriceMap {
         self.0.insert(key, price);
     }
 
+    /// Get a copy of this map without the prices of the given commodities
+    pub fn without_commodities<'a>(
+        &self,
+        commodity_ids: impl IntoIterator<Item = &'a CommodityID>,
+    ) -> PriceMap {
+        let commodity_ids: HashSet<_> = commodity_ids.into_iter().collect();
+        PriceMap(
+            self.0
+                .iter()
+                .filter(|((commodity_id, ..), _)| !commodity_ids.contains(commodity_id))
+                .map(|(key, price)| (key.clone(), *price))
+                .collect(),
+        )
+    }
+
     /// Extend/update this map by applying each selection-level price to all time slices
     /// contained in that selection.
     fn extend_selection_prices(
