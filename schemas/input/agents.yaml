@@ -17,7 +17,8 @@ fields:
     description: The asset selection algorithm used by the agent
     notes: |
       Optional (defaults to `portfolio` if omitted). With `portfolio`, the capacities of all
-      existing and candidate assets are chosen together in a single optimisation. With
+      existing and candidate assets for all of the agent's markets in a region are chosen together
+      in a single optimisation. With
       `competitive`, existing and candidate assets compete in rounds, with the best option according
       to the agent's objective selected in each round. With `population`, the agent represents many
       discrete entities with identical needs, such as households; existing assets and candidates are

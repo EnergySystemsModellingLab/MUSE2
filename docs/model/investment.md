@@ -7,9 +7,10 @@ This section describes the investment and asset retention process applied at eac
 For each market, every [agent][agents] responsible for it selects assets to meet its share of the
 market's demand, deciding which of its existing assets to retain and which new assets to build. How
 an agent selects assets is determined by its **agent type**; see [Agents][agents] for a description
-of each asset selection algorithm. Demands for `ServiceDemand` (`SVD`) commodities are fixed from
-the input data, while demands for `SupplyEqualsDemand` (`SED`) commodities accumulate as assets are
-selected for markets earlier in the investment order.
+of each asset selection algorithm. (Portfolio agents select assets for all of their markets in a
+region together, rather than one market at a time.) Demands for `ServiceDemand` (`SVD`) commodities
+are fixed from the input data, while demands for `SupplyEqualsDemand` (`SED`) commodities accumulate
+as assets are selected for markets earlier in the investment order.
 
 ## Investment Order
 

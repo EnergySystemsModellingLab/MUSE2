@@ -386,20 +386,23 @@ available options.
 
 ## Portfolio agents
 
-Portfolio agents select all of their assets for a market at once, by solving a single optimisation.
-This chooses the capacity and activity of every option together, so as to meet the agent's share of
-demand at the lowest total cost. The optimisation is a linear program (LP), unless any option has
-discrete capacity (made up of [tranches][asset-capacities]), in which case it is a mixed-integer
-linear program (MILP), which can take longer to solve.
+Portfolio agents select all of their assets for all of their markets in a region at once, by solving
+a single optimisation. This chooses the capacity and activity of every option together, so as to
+meet demand at the lowest total cost. The demand to be met is the agent's share of the demand from
+other agents for each of its commodities, plus all of the demand for those commodities from the
+agent's own assets (for example, the gas consumed by the agent's own gas-fired generators). The
+optimisation is a linear program (LP), unless any option has discrete capacity (made up of
+[tranches][asset-capacities]), in which case it is a mixed-integer linear program (MILP), which can
+take longer to solve.
 
 ### Options
 
 The options considered are the agent's [investment options][investment-options]:
 
-- each of the agent's existing assets in the region which have the commodity as their primary
-  output, including any mothballed capacity; and
-- one candidate asset for each process in the agent's search space for the commodity, region and
-  milestone year.
+- each of the agent's existing assets in the region which have one of the agent's commodities as
+  their primary output, including any mothballed capacity; and
+- one candidate asset for each process in the agent's search space for those commodities, region
+  and milestone year.
 
 ### Decision variables
 
@@ -449,7 +452,9 @@ where:
       \cdot \pi\_{c,r,t}
   \\]
 
-  Inputs without a market price are treated as free.
+  Inputs without a market price are treated as free, as are inputs of the agent's own commodities
+  (the commodities for which it has a share of demand). The cost of supplying these is already
+  included in the objective, via the options which produce them.
 
 ### Optimisation constraints
 
@@ -462,16 +467,18 @@ where:
     L\_{a,s} \cdot K_a \le \sum\_{t \in s} A\_{a,t} \le U\_{a,s} \cdot K_a
   \\]
 
-- **Demand**: for each time-slice selection \\( s \\) at the commodity's time-slice level, the
-  total production of the commodity \\( c \\) by all options must equal the agent's
-  share of demand:
+- **Demand**: for each of the agent's commodities \\( c \\) and each time-slice selection
+  \\( s \\) at the commodity's time-slice level, the net production of the commodity by all
+  options must be at least the agent's share of demand from other agents:
 
   \\[
-    \sum_a \sum\_{t \in s} f\_{a,c} \cdot A\_{a,t} = \mathrm{Demand}\_{c,s}
+    \sum_a \sum\_{t \in s} f\_{a,c} \cdot A\_{a,t} \ge \mathrm{Demand}\_{c,s}
   \\]
 
-  where \\( f\_{a,c} \\) is the flow coefficient of the commodity for option \\( a \\). Minimum
-  activity limits can make the optimisation infeasible if demand cannot be met exactly.
+  where \\( f\_{a,c} \\) is the flow coefficient of the commodity for option \\( a \\), which is
+  negative for inputs and positive for outputs (including secondary outputs). The agent's own
+  consumption of a commodity therefore adds to the production required, so is always met in full,
+  regardless of the agent's share.
 
 - **Total capacity limits**: for each process \\( p \\) with a
   [total capacity limit][investment-constraints], the summed capacity of all options for that
