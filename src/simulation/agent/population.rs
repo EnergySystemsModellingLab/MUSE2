@@ -16,10 +16,14 @@ use crate::process::{Process, ProcessID};
 use crate::region::RegionID;
 use crate::simulation::ActivityMap;
 use crate::simulation::PriceMap;
-use crate::simulation::agent::{AssetOptions, DemandMap, Selection};
+use crate::simulation::agent::{
+    AllDemandMap, AssetOptions, DemandMap, Selection, get_agent_markets, get_market_inputs,
+    update_demand_with_inputs,
+};
 use crate::simulation::prices::Prices;
 use crate::units::{Activity, Capacity, Dimensionless, Flow};
 use anyhow::{Result, anyhow};
+use indexmap::IndexSet;
 use itertools::{Itertools, chain};
 use log::debug;
 use metrics::{AppraisalOutput, count_equal_and_best_appraisal_outputs, sort_appraisal_outputs};
@@ -28,6 +32,76 @@ use output::write_debug_info;
 use rayon::prelude::*;
 use std::collections::HashMap;
 use std::sync::Arc;
+
+/// Run the population algorithm for an agent in a region, for all the markets it is responsible
+/// for.
+///
+/// The agent's markets are solved in turn, with the demand for the inputs of selected assets
+/// accounted for in the markets that follow.
+///
+/// # Arguments
+///
+/// * `model` - The model
+/// * `agent` - The agent selecting assets
+/// * `region_id` - The region
+/// * `year` - Current milestone year
+/// * `demand` - Net demand profiles available to all markets
+/// * `assets` - Assets available to agents
+/// * `prices` - Market prices used to calculate input costs
+/// * `excluded_processes` - Processes which must not be selected
+/// * `debug_writer` - Optional debug writer
+///
+/// # Returns
+///
+/// The assets selected by the agent along with their activities, or an error.
+#[allow(clippy::too_many_arguments)]
+pub fn run_agent(
+    model: &Model,
+    agent: &Agent,
+    region_id: &RegionID,
+    year: u32,
+    demand: &AllDemandMap,
+    assets: &[AssetRef],
+    prices: &Prices,
+    excluded_processes: &IndexSet<ProcessID>,
+    mut debug_writer: Option<&mut DebugDataWriter>,
+) -> Result<Selection> {
+    let mut net_demand = demand.clone();
+    let mut agent_selection = Selection::default();
+    for (commodity_id, commodity_portion) in get_agent_markets(model, agent, region_id, year) {
+        debug!(
+            "Running agent '{}' in market '{commodity_id}|{region_id}'",
+            agent.id
+        );
+        let commodity = &model.commodities[&commodity_id];
+        let (market_demand, options) = get_market_inputs(
+            model,
+            agent,
+            commodity_portion,
+            commodity,
+            region_id,
+            year,
+            &net_demand,
+            assets,
+            excluded_processes,
+        );
+        let selection = run_market(
+            model,
+            agent,
+            commodity,
+            region_id,
+            &market_demand,
+            &options,
+            prices,
+            year,
+            debug_writer.as_deref_mut(),
+        )?;
+        update_demand_with_inputs(&mut net_demand, &selection.flow_map(), &selection.assets);
+        agent_selection.extend(selection);
+    }
+
+    Ok(agent_selection)
+}
 
 /// Run the population algorithm for an agent to meet its share of demand for a commodity.
 ///
@@ -49,7 +123,7 @@ use std::sync::Arc;
 ///
 /// The selected assets and their activities, or an error if demand cannot be met.
 #[allow(clippy::too_many_arguments)]
-pub fn run_agent(
+fn run_market(
     model: &Model,
     agent: &Agent,
     commodity: &Commodity,
@@ -471,7 +545,7 @@ mod tests {
             processes: vec![process],
             ..AssetOptions::default()
         };
-        let selection = run_agent(
+        let selection = run_market(
             &model,
             agent,
             commodity,
