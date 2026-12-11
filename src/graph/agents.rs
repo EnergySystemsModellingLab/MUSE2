@@ -25,7 +25,7 @@ pub type AgentGraph = Graph<AgentGraphNode, AgentGraphEdge, Directed>;
 /// A node in an agent graph.
 pub enum AgentGraphNode {
     /// A node representing an agent in a region
-    #[display("{_0}|{_1}")]
+    #[display("{_0} | {_1}")]
     Agent(AgentID, RegionID),
     /// A source node for processes that have no inputs
     #[display("SOURCE")]
@@ -427,7 +427,7 @@ fn get_agent_edge_attributes(_: &AgentGraph, edge_ref: EdgeReference<AgentGraphE
 /// Saves agent graphs to file
 ///
 /// The graphs are saved as DOT files to the specified output path, one file per year, with a
-/// `_v3` suffix.
+/// `_agents` suffix.
 pub fn save_agent_graphs_for_model(
     agent_graphs: &IndexMap<u32, AgentGraph>,
     output_path: &Path,
@@ -436,7 +436,7 @@ pub fn save_agent_graphs_for_model(
         let dot = Dot::with_attr_getters(graph, &[], &get_agent_edge_attributes, &|_, _| {
             String::new()
         });
-        let mut file = File::create(output_path.join(format!("{year}_v3.dot")))?;
+        let mut file = File::create(output_path.join(format!("{year}_agents.dot")))?;
         write!(file, "{dot}")?;
     }
     Ok(())
