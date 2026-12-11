@@ -1,0 +1,46 @@
+src/simulation/agent/portfolio.rs
+  s_d83bdb7b0c05bf::t_2f116488da0006 123
+  s_d83bdb7b0c05bf::t_645c172bd9dca3 12-14
+  s_d83bdb7b0c05bf::t_642a672995dd64 10,15,19,21,30-99,276
+src/simulation/orchestration.rs
+  s_d83bdb7b0c05bf::t_0a3a723f3027cc 4
+  s_d83bdb7b0c05bf::t_2675253151e75c 122,139,142-145
+  s_d83bdb7b0c05bf::t_fdc3617b19437f 6-7,15
+src/simulation/agent/population.rs
+  s_d83bdb7b0c05bf::t_82518dfa72352e 19-21
+  s_d83bdb7b0c05bf::t_320131b91ca446 22,26,36-105,126
+  s_d83bdb7b0c05bf::t_ffd19568dc875e 548
+src/simulation/agent/competitive.rs
+  s_d83bdb7b0c05bf::t_9c565f6eb43717 19-21
+  s_d83bdb7b0c05bf::t_c523a1240e99ea 133
+  s_d83bdb7b0c05bf::t_10911ed5a03c1e 22,28,40-109
+benches/competitive.rs
+  s_d83bdb7b0c05bf::t_618a70077c9404 226
+  s_d83bdb7b0c05bf::t_313a931ecab1cc 1,11,15
+  s_d83bdb7b0c05bf::t_33fc155b7a7b9f 34,119
+  s_d83bdb7b0c05bf::t_a4e6b8bda18d92 237
+  s_d83bdb7b0c05bf::t_722197acf032a1 12
+  s_d83bdb7b0c05bf::t_91c9a7133806c8 176-177
+  s_d83bdb7b0c05bf::t_8966531ed4a8e2 135
+src/simulation/agent.rs
+  s_d83bdb7b0c05bf::t_958ba43db48488 200-446,450,452-455,462-582
+  s_d83bdb7b0c05bf::t_6b844364f78f26 2,5,12-13,16
+  s_d83bdb7b0c05bf::t_adfb95750714f8 15,151-169,176-179,191,193,195
+  s_d83bdb7b0c05bf::t_2f7ca951399afb 583
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "a3e3928893f0733033324471ea63a48c22155435",
+  "prompts": {},
+  "sessions": {
+    "s_d83bdb7b0c05bf": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "3c1ef022-d24d-4a6e-af93-ca63e814f03a",
+        "model": "unknown"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    }
+  }
+}
