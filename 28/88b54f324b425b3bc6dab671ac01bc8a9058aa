@@ -1,0 +1,104 @@
+src/graph/validate.rs
+  s_030b3bbe16e3c9::t_d3877c99085eb0 125
+  s_030b3bbe16e3c9::t_f01df4b9e7f450 2,258-269,302-313,341-344,365-372,400-411
+  s_030b3bbe16e3c9::t_e9fb8523fd7ad2 152
+  s_030b3bbe16e3c9::t_b7e54545720df2 161
+  s_030b3bbe16e3c9::t_253f66f3e7cb43 317,322
+  s_030b3bbe16e3c9::t_f6167119980160 62,67-71
+  s_030b3bbe16e3c9::t_d96dfd0cd17085 55
+  s_030b3bbe16e3c9::t_8683b803a26308 38-42
+  s_030b3bbe16e3c9::t_965c19a8b5fbbf 270,274,279,281
+  s_030b3bbe16e3c9::t_e6ffb3e1bc0348 415,420
+  s_030b3bbe16e3c9::t_a4685e06806527 345-346
+  s_030b3bbe16e3c9::t_82b993bffa2d3c 376
+src/model.rs
+  s_030b3bbe16e3c9::t_56fdb2af165cf2 5
+  s_030b3bbe16e3c9::t_1360f6b5123d9f 42
+src/graph/agents.rs
+  s_030b3bbe16e3c9::t_5c71ab7611f0ce 191
+  s_030b3bbe16e3c9::t_637944cac92a06 175
+  s_030b3bbe16e3c9::t_fcf1d73559f75d 705-711
+  s_030b3bbe16e3c9::t_8b816136a7f5c1 5
+  s_030b3bbe16e3c9::t_7914d8ad2fb4a1 747
+  s_030b3bbe16e3c9::t_7cda8679d33c5a 324
+  s_030b3bbe16e3c9::t_2c0c7762debc91 418-423
+  s_030b3bbe16e3c9::t_b8350e13911ea9 748
+  s_030b3bbe16e3c9::t_975aef9c69b8ca 192-198
+  s_030b3bbe16e3c9::t_3872d25760b4e6 796
+  s_030b3bbe16e3c9::t_da3a118b3c613a 131
+  s_030b3bbe16e3c9::t_f87cf37629bf61 387-389
+  s_030b3bbe16e3c9::t_f5931fc6a7e018 321
+  s_030b3bbe16e3c9::t_157613c6dd1902 609-629
+  s_030b3bbe16e3c9::t_96b8a6d82d7bff 40
+  s_030b3bbe16e3c9::t_f01df4b9e7f450 456
+  s_030b3bbe16e3c9::t_8f040c6ba3bf84 451
+  s_030b3bbe16e3c9::t_8b7c4c37e0fa56 22
+  s_030b3bbe16e3c9::t_ce9364496c5daa 526-529
+src/graph.rs
+  s_030b3bbe16e3c9::t_f01df4b9e7f450 172-175
+  s_030b3bbe16e3c9::t_fa6748a4e57009 43
+  s_030b3bbe16e3c9::t_e811b267957c5d 16-17,22
+  s_030b3bbe16e3c9::t_5fb193b48a65a3 26
+  s_030b3bbe16e3c9::t_69bb2cfb67bd59 103-106,112,115
+  s_030b3bbe16e3c9::t_8bfe4105ff2b5e 132
+  s_030b3bbe16e3c9::t_e63ddbef8bf8ae 3
+  s_030b3bbe16e3c9::t_31da8a1dd83392 79
+  s_030b3bbe16e3c9::t_6a3b8a7a0d0fbf 178
+  s_030b3bbe16e3c9::t_1ea667a1730d29 90-93
+  s_030b3bbe16e3c9::t_71dd20d66759b3 142,144
+src/process.rs
+  s_030b3bbe16e3c9::t_42a66f22e58a65 82-111
+src/cli.rs
+  s_030b3bbe16e3c9::t_b8993bb34c7ad3 2
+src/simulation/orchestration.rs
+  s_030b3bbe16e3c9::t_4e24efc10a0da7 145
+  s_030b3bbe16e3c9::t_15d67ed6f8b4e1 126,128
+  s_030b3bbe16e3c9::t_72009f0db07649 8
+  s_030b3bbe16e3c9::t_c5cdb6abab1f61 135
+src/input.rs
+  s_030b3bbe16e3c9::t_bfb92acfa9b1b7 306-307
+  s_030b3bbe16e3c9::t_d7c3e47535ab44 326
+  s_030b3bbe16e3c9::t_973c3e853f7c83 2-3
+src/simulation/prices.rs
+  s_030b3bbe16e3c9::t_a33b4457a04328 1688
+  s_030b3bbe16e3c9::t_9bcad9a34fb42b 142
+src/graph/markets.rs
+  s_030b3bbe16e3c9::t_8e76fdde67e6c9 553
+  s_030b3bbe16e3c9::t_86de81dc1a2be2 69-71
+  s_030b3bbe16e3c9::t_60d614caed2230 455
+  s_030b3bbe16e3c9::t_034e5739418c1c 315-338
+  s_030b3bbe16e3c9::t_79a601c1383724 478
+  s_030b3bbe16e3c9::t_9a9dee8d5e28aa 560
+  s_030b3bbe16e3c9::t_81f32f5462e2d0 117
+  s_030b3bbe16e3c9::t_09e2279d5e7cb9 428-434
+  s_030b3bbe16e3c9::t_6dcd4e1ae931a2 362,366,488-503
+  s_030b3bbe16e3c9::t_d0e752f8b8241f 284-286
+  s_030b3bbe16e3c9::t_8aa4f8e947a56c 463
+  s_030b3bbe16e3c9::t_34f243f50f164d 470
+  s_030b3bbe16e3c9::t_7d175d3c6665c0 365
+  s_030b3bbe16e3c9::t_af4a4cd91e8410 16
+  s_030b3bbe16e3c9::t_35148716c682fb 411
+  s_030b3bbe16e3c9::t_0f63370c1d8a20 539
+  s_030b3bbe16e3c9::t_0f9c630a8a45bc 87
+  s_030b3bbe16e3c9::t_5b95f70d798778 524
+  s_030b3bbe16e3c9::t_19bd4edd1ef456 34
+  s_030b3bbe16e3c9::t_c761a31bc79a55 354-355
+  s_030b3bbe16e3c9::t_71c4c254b96821 444
+  s_030b3bbe16e3c9::t_165c04fb4e38b3 1-3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "2888b54f324b425b3bc6dab671ac01bc8a9058aa",
+  "prompts": {},
+  "sessions": {
+    "s_030b3bbe16e3c9": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "2a80401b-b16a-4080-85ec-c5a4f710e57e",
+        "model": "unknown"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    }
+  }
+}
