@@ -5,7 +5,7 @@ use super::agent::{AllDemandMap, AssetOptions, DemandMap, Selection};
 use crate::agent::{Agent, AgentID};
 use crate::asset::{AssetIterator, AssetRef};
 use crate::commodity::{Commodity, CommodityID, CommodityMap};
-use crate::graph2::{AgentRegion, AgentSet};
+use crate::graph::agents::{AgentRegion, AgentSet};
 use crate::model::Model;
 use crate::output::DataWriter;
 use crate::process::ProcessID;
@@ -123,16 +123,16 @@ fn run_layer(
 /// Get the markets an agent is responsible for in a region and year, along with the agent's
 /// portion of each commodity.
 ///
-/// The markets are returned in their order in the commodity investment order, so that an agent
+/// The markets are returned in their order in the market order, so that an agent
 /// which owns both sides of a flow solves the consuming market first. Markets which are not in the
-/// investment order are skipped.
+/// market order are skipped.
 fn get_agent_markets(
     model: &Model,
     agent: &Agent,
     region_id: &RegionID,
     year: u32,
 ) -> Vec<(CommodityID, Dimensionless)> {
-    let investment_order: Vec<_> = model.investment_order[&year]
+    let market_order: Vec<_> = model.market_order[&year]
         .iter()
         .flat_map(MarketSet::iter_markets)
         .collect();
@@ -142,7 +142,7 @@ fn get_agent_markets(
         .iter()
         .filter(|((_, portion_year), _)| *portion_year == year)
         .filter_map(|((commodity_id, _), portion)| {
-            let rank = investment_order
+            let rank = market_order
                 .iter()
                 .position(|(c, r)| c == commodity_id && r == region_id)?;
             Some((rank, commodity_id, *portion))

@@ -1,8 +1,8 @@
 //! Common routines for handling input data.
-use crate::graph::investment::solve_investment_order_for_model;
+use crate::graph::agents::{AgentGraph, build_agent_graphs_for_model, solve_agent_order_for_model};
+use crate::graph::markets::solve_market_order_for_model;
 use crate::graph::validate::validate_commodity_graphs_for_model;
 use crate::graph::{CommoditiesGraph, build_commodity_graphs_for_model};
-use crate::graph2::{AgentGraph, build_agent_graphs_for_model, solve_agent_order_for_model};
 use crate::id::{HasID, ID};
 use crate::model::{Model, ModelParameters};
 use crate::units::UnitType;
@@ -303,9 +303,8 @@ pub fn load_model<P: AsRef<Path>>(model_dir: P) -> Result<Model> {
         &time_slice_info,
     )?;
 
-    // Solve investment order for each region/year
-    let investment_order =
-        solve_investment_order_for_model(&commodity_graphs, &commodities, years)?;
+    // Solve the market order for each region/year
+    let market_order = solve_market_order_for_model(&commodity_graphs, &commodities, years)?;
 
     // Solve the order in which agents are solved for each year
     let agent_graphs = build_agent_graphs_for_model(&processes, &agents, years);
@@ -324,7 +323,7 @@ pub fn load_model<P: AsRef<Path>>(model_dir: P) -> Result<Model> {
         time_slice_info,
         regions,
         user_assets,
-        investment_order,
+        market_order,
         agent_order,
     };
     Ok(model)

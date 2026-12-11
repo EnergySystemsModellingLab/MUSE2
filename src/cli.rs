@@ -1,6 +1,6 @@
 //! Command-line interface for the MUSE2 simulation.
+use crate::graph::agents::{save_agent_graphs_for_model, solve_agent_order};
 use crate::graph::save_commodity_graphs_for_model;
-use crate::graph2::{save_agent_graphs_for_model, solve_agent_order};
 use crate::input::{load_graphs, load_model};
 use crate::log::{self, SetLogger};
 use crate::output::{copy_input_files, create_output_directory, get_graphs_dir, get_output_dir};

@@ -2,7 +2,7 @@
 use crate::agent::{AgentID, AgentMap};
 use crate::commodity::CommodityID;
 use crate::graph::ordering::{compute_layers, feedback_edges, order_scc_nodes};
-use crate::process::{FlowDirection, Process, ProcessFlow, ProcessID, ProcessMap};
+use crate::process::{FlowDirection, ProcessID, ProcessMap};
 use crate::region::RegionID;
 use anyhow::{Context, Result};
 use indexmap::{IndexMap, IndexSet};
@@ -17,10 +17,9 @@ use std::fmt::Display;
 use std::fs::File;
 use std::io::Write as IoWrite;
 use std::path::Path;
-use std::sync::Arc;
 
 /// A graph of agent-to-agent commodity flows for a given year.
-pub type AgentGraph = Graph<AgentGraphNode, GraphEdge, Directed>;
+pub type AgentGraph = Graph<AgentGraphNode, AgentGraphEdge, Directed>;
 
 #[derive(Eq, PartialEq, Clone, Hash, derive_more::Display)]
 /// A node in an agent graph.
@@ -38,7 +37,7 @@ pub enum AgentGraphNode {
 
 #[derive(Eq, PartialEq, Clone, Hash, derive_more::Display)]
 /// An edge in the agent graph.
-pub enum GraphEdge {
+pub enum AgentGraphEdge {
     /// A primary flow of a process installed in the given region for an agent.
     #[display("{_0} | {_1} | {_2}")]
     Primary(ProcessID, RegionID, AgentID),
@@ -82,36 +81,6 @@ impl Display for AgentSet {
             AgentSet::Layer(sets) => write!(f, "[{}]", sets.iter().join(", ")),
         }
     }
-}
-
-/// Helper function to return a possible flow operating in the requested year
-///
-/// We are only interested in the flow directions, which are constant across years. This
-/// function checks whether the process can be operating in the target region and year and, if so,
-/// returns its flows. It considers both the commission year and the process lifetime, since a
-/// process may operate for years after its commission window. If the process cannot be operating
-/// in the target region/year, `None` is returned.
-fn get_flow_for_year(
-    process: &Process,
-    target: (RegionID, u32),
-) -> Option<Arc<IndexMap<CommodityID, ProcessFlow>>> {
-    // If its already in the map, we return it
-    if process.flows.contains_key(&target) {
-        return process.flows.get(&target).cloned();
-    }
-
-    // Otherwise we try to find one that operates in the target year. It is assumed that
-    // parameters are defined for at least the same (region, year) combinations as flows.
-    let (target_region, target_year) = target;
-    for ((region, year), value) in &process.flows {
-        if *region != target_region {
-            continue;
-        }
-        if year + process.parameters[&(region.clone(), *year)].lifetime >= target_year {
-            return Some(value.clone());
-        }
-    }
-    None
 }
 
 /// Gets graph nodes for agents with a share of a commodity in the given region and year.
@@ -159,7 +128,7 @@ fn create_agent_graph_for_year(processes: &ProcessMap, agents: &AgentMap, year: 
                 .values()
                 .filter(|process| search_space_process_ids.contains(&process.id))
             {
-                let Some(flows) = get_flow_for_year(process, (region_id.clone(), year)) else {
+                let Some(flows) = process.flows_for_year(&(region_id.clone(), year)) else {
                     // Process doesn't operate in this region/year
                     continue;
                 };
@@ -203,7 +172,7 @@ fn create_agent_graph_for_year(processes: &ProcessMap, agents: &AgentMap, year: 
 
                 // Create edges from all inputs to all outputs.
                 // Multiple markets owned by the same agent can create parallel edges. Edges from
-                // an agent to itself are skipped,.
+                // an agent to itself are skipped.
                 for (input, (output, is_primary)) in iproduct!(inputs, outputs) {
                     if input == output {
                         continue;
@@ -219,13 +188,13 @@ fn create_agent_graph_for_year(processes: &ProcessMap, agents: &AgentMap, year: 
                         source_node_index,
                         target_node_index,
                         if is_primary {
-                            GraphEdge::Primary(
+                            AgentGraphEdge::Primary(
                                 process.id.clone(),
                                 region_id.clone(),
                                 agent.id.clone(),
                             )
                         } else {
-                            GraphEdge::Secondary(
+                            AgentGraphEdge::Secondary(
                                 process.id.clone(),
                                 region_id.clone(),
                                 agent.id.clone(),
@@ -349,10 +318,10 @@ fn find_feedback_processes(
     feedback_edges(graph, scc)
         // Keep the primary processes
         .filter_map(|edge| match edge {
-            GraphEdge::Primary(process_id, region_id, agent_id) => {
+            AgentGraphEdge::Primary(process_id, region_id, agent_id) => {
                 Some((process_id.clone(), region_id.clone(), agent_id.clone()))
             }
-            GraphEdge::Secondary(..) => None,
+            AgentGraphEdge::Secondary(..) => None,
         })
         .collect()
 }
@@ -415,9 +384,9 @@ fn order_scc(graph: &AgentGraph, scc: &mut [NodeIndex]) -> Result<()> {
         .iter()
         .enumerate()
         .map(|(i, &idx)| {
-            let mut producers: IndexMap<&GraphEdge, Vec<usize>> = IndexMap::new();
+            let mut producers: IndexMap<&AgentGraphEdge, Vec<usize>> = IndexMap::new();
             for edge in graph.edges_directed(idx, Direction::Incoming) {
-                if matches!(edge.weight(), GraphEdge::Primary(..)) {
+                if matches!(edge.weight(), AgentGraphEdge::Primary(..)) {
                     let input_position = index_position.get(&edge.source()).filter(|&&j| j != i);
                     producers
                         .entry(edge.weight())
@@ -446,12 +415,12 @@ fn order_scc(graph: &AgentGraph, scc: &mut [NodeIndex]) -> Result<()> {
 }
 
 /// Gets custom DOT attributes for edges in an agent graph.
-fn get_agent_edge_attributes(_: &AgentGraph, edge_ref: EdgeReference<GraphEdge>) -> String {
+fn get_agent_edge_attributes(_: &AgentGraph, edge_ref: EdgeReference<AgentGraphEdge>) -> String {
     match edge_ref.weight() {
         // Use dashed lines for secondary flows
-        GraphEdge::Secondary(..) => "style=dashed".to_string(),
+        AgentGraphEdge::Secondary(..) => "style=dashed".to_string(),
         // Other edges use default attributes
-        GraphEdge::Primary(..) => String::new(),
+        AgentGraphEdge::Primary(..) => String::new(),
     }
 }
 
@@ -479,11 +448,12 @@ mod tests {
     use crate::agent::{Agent, AgentID, AgentSearchSpaceMap};
     use crate::commodity::Commodity;
     use crate::fixture::{agents, assert_error, svd_commodity};
-    use crate::process::{FlowType, ProcessFlow};
+    use crate::process::{FlowType, Process, ProcessFlow};
     use crate::units::{ActivityPerCapacity, Dimensionless, FlowPerActivity, MoneyPerFlow};
     use indexmap::{IndexSet, indexmap};
     use petgraph::visit::EdgeRef;
     use rstest::rstest;
+    use std::sync::Arc;
 
     fn commodity(id: &str) -> Arc<Commodity> {
         let mut commodity = svd_commodity();
@@ -553,10 +523,10 @@ mod tests {
     }
 
     fn has_edge<N>(
-        graph: &Graph<N, GraphEdge, Directed>,
+        graph: &Graph<N, AgentGraphEdge, Directed>,
         source: NodeIndex,
         target: NodeIndex,
-        expected_edge: &GraphEdge,
+        expected_edge: &AgentGraphEdge,
     ) -> bool {
         graph.edge_references().any(|edge| {
             edge.source() == source && edge.target() == target && edge.weight() == expected_edge
@@ -636,7 +606,7 @@ mod tests {
             graph,
             input_node,
             primary_output_node,
-            &GraphEdge::Primary(
+            &AgentGraphEdge::Primary(
                 "producer".into(),
                 region_id.clone(),
                 process_agent_id.clone(),
@@ -646,7 +616,7 @@ mod tests {
             graph,
             input_node,
             primary_output_node,
-            &GraphEdge::Secondary(
+            &AgentGraphEdge::Secondary(
                 "producer".into(),
                 region_id.clone(),
                 process_agent_id.clone(),
@@ -656,7 +626,7 @@ mod tests {
             graph,
             input_node,
             secondary_output_node,
-            &GraphEdge::Secondary("producer".into(), region_id, process_agent_id,),
+            &AgentGraphEdge::Secondary("producer".into(), region_id, process_agent_id,),
         ));
     }
 
@@ -732,13 +702,13 @@ mod tests {
             graph,
             source_node,
             output_node,
-            &GraphEdge::Primary("source_process".into(), region_id.clone(), output_agent_id),
+            &AgentGraphEdge::Primary("source_process".into(), region_id.clone(), output_agent_id),
         ));
         assert!(has_edge(
             graph,
             input_node,
             sink_node,
-            &GraphEdge::Secondary("sink_process".into(), region_id, input_agent_id),
+            &AgentGraphEdge::Secondary("sink_process".into(), region_id, input_agent_id),
         ));
     }
 
@@ -774,7 +744,7 @@ mod tests {
             graph.add_edge(
                 source,
                 target,
-                GraphEdge::Primary(
+                AgentGraphEdge::Primary(
                     process_id.into(),
                     region_id.expect("Edge must include an agent"),
                     "agent".into(),
@@ -823,7 +793,7 @@ mod tests {
     #[rstest]
     #[case::simple_cycle(
         // Cycle a <- b <- c <- a, where c also feeds downstream agent x, and b is fed by agent y
-        // upstream of the cycle. See the doc comment of `graph::investment::order_scc`.
+        // upstream of the cycle. See the doc comment of `graph::markets::order_scc`.
         &[("b", "a"), ("c", "b"), ("a", "c"), ("c", "x"), ("y", "b")],
         &[single("x"), cycle(&["c", "a", "b"], &["c_to_b"]), single("y")]
     )]
