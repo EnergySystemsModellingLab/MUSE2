@@ -1,0 +1,35 @@
+tests/regression.rs
+  h_e76403a1cd4bf1 38
+tests/data/circularity_two_agents/commodity_prices.csv
+  s_ef4bcd8070def7::t_cd24df07deb1f4 1-513
+src/example/patches.rs
+  s_ef4bcd8070def7::t_bfedf3128584c9 162,164-179
+  h_e76403a1cd4bf1 161,163
+tests/data/circularity_two_agents/assets.csv
+  s_ef4bcd8070def7::t_cd24df07deb1f4 1-29
+tests/data/circularity_two_agents/asset_capacities.csv
+  s_ef4bcd8070def7::t_cd24df07deb1f4 1-44
+tests/data/circularity_two_agents/commodity_flows.csv
+  s_ef4bcd8070def7::t_cd24df07deb1f4 1-1681
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "79807751e57393d0249acdcd037160d4721ccbda",
+  "prompts": {},
+  "humans": {
+    "h_e76403a1cd4bf1": {
+      "author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    }
+  },
+  "sessions": {
+    "s_ef4bcd8070def7": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "c6735acc-7b1d-479b-b903-c2a8ac63d943",
+        "model": "unknown"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    }
+  }
+}
