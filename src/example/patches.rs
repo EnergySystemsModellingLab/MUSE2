@@ -158,6 +158,25 @@ fn get_all_patches() -> PatchMap {
                 None,
             ),
         ),
+        // The circularity example with the electricity-hydrogen loop split over two agents
+        (
+            "circularity_between_agents",
+            PatchInfo::new(
+                "circularity",
+                vec![
+                    FilePatch::new("agents.csv")
+                        .with_addition("A0_H2Y,Hydrogen producers,all,single,,portfolio"),
+                    FilePatch::new("agent_objectives.csv").with_addition("A0_H2Y,all,lcox,,"),
+                    FilePatch::new("agent_commodity_portions.csv")
+                        .with_deletion("A0_ELC,H2YPRD,all,1")
+                        .with_addition("A0_H2Y,H2YPRD,all,1"),
+                    FilePatch::new("assets.csv")
+                        .with_deletion("H2YPRO,GBR,A0_ELC,33.52,2020")
+                        .with_addition("H2YPRO,GBR,A0_H2Y,33.52,2020"),
+                ],
+                None,
+            ),
+        ),
     ]
     .into_iter()
     .collect()
