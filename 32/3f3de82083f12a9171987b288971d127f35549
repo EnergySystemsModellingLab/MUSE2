@@ -18,6 +18,7 @@ src/simulation/agent/portfolio.rs
   s_3aa31960e91fcf::t_7d0b00c067e49f 83,90
   s_3aa31960e91fcf::t_ea759e2b2330ed 183
   s_3aa31960e91fcf::t_00f473366dc944 142
+  h_e76403a1cd4bf1 69,74
 src/simulation/agent/portfolio/constraints.rs
   s_3aa31960e91fcf::t_e88073a784cb4b 94-95,99-101
   s_3aa31960e91fcf::t_ed789e5a8fcf94 87,91,93,116
