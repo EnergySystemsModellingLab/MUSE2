@@ -309,7 +309,7 @@ pub fn load_model<P: AsRef<Path>>(model_dir: P) -> Result<Model> {
     let market_order = solve_market_order_for_model(&commodity_graphs, &commodities, years)?;
 
     // Solve the order in which agents are solved for each year
-    let agent_graphs = build_agent_graphs_for_model(&processes, &agents, years);
+    let agent_graphs = build_agent_graphs_for_model(&processes, &agents, &user_assets, years);
     let agent_order = solve_agent_order_for_model(&agent_graphs)?;
 
     let model_path = model_dir
@@ -363,9 +363,10 @@ pub fn load_graphs<P: AsRef<Path>>(
         &region_ids,
         years,
     )?;
+    let user_assets = read_user_assets(model_dir.as_ref(), &agents, &processes, &region_ids)?;
 
     let commodity_graphs = build_commodity_graphs_for_model(&processes, &region_ids, years);
-    let agent_graphs = build_agent_graphs_for_model(&processes, &agents, years);
+    let agent_graphs = build_agent_graphs_for_model(&processes, &agents, &user_assets, years);
     Ok((commodity_graphs, agent_graphs))
 }
 

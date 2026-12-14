@@ -102,7 +102,9 @@ impl Process {
             if region != target_region {
                 continue;
             }
-            if year + self.parameters[&(region.clone(), *year)].lifetime >= *target_year {
+            // Operating from the commission year until the end of the lifetime
+            let lifetime = self.parameters[&(region.clone(), *year)].lifetime;
+            if (*year..year + lifetime).contains(target_year) {
                 return Some(value.clone());
             }
         }

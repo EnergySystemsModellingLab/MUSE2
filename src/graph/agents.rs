@@ -1,5 +1,6 @@
 //! Module for creating and analysing agent-to-agent commodity flow graphs
-use crate::agent::{AgentID, AgentMap};
+use crate::agent::{Agent, AgentID, AgentMap};
+use crate::asset::UserAsset;
 use crate::commodity::CommodityID;
 use crate::graph::ordering::{compute_layers, feedback_edges, order_scc_nodes};
 use crate::process::{FlowDirection, ProcessID, ProcessMap};
@@ -102,31 +103,51 @@ fn get_agent_market_nodes(
         .collect()
 }
 
+/// Gets the IDs of the processes an agent could own in the given region.
+///
+/// These are the processes of the agent's user assets plus those in its search space (for any
+/// year). Whether a process is actually operating in a given year is determined separately.
+fn get_ownable_process_ids<'a>(
+    agent: &'a Agent,
+    user_assets: &'a [UserAsset],
+    region_id: &RegionID,
+) -> HashSet<&'a ProcessID> {
+    let user_asset_processes = user_assets
+        .iter()
+        .filter(|asset| asset.agent_id() == Some(&agent.id) && asset.region_id() == region_id)
+        .map(|asset| asset.process_id());
+
+    let searchable_processes = agent
+        .search_space
+        .iter()
+        .filter(|((_, region, _), _)| region == region_id)
+        .flat_map(|(_, search_space)| search_space.iter().map(|process| &process.id));
+
+    user_asset_processes.chain(searchable_processes).collect()
+}
+
 /// Creates an agent-to-agent graph of commodity flows for a given year.
 ///
 /// Each market node is mapped directly to its agent, so an agent is represented by a single node
 /// even when it owns shares of multiple commodities. Edges retain the process, region, and agent
-/// whose search space includes the process. Processes without inputs or outputs use `Source` and
-/// `Sink` nodes, respectively.
-fn create_agent_graph_for_year(processes: &ProcessMap, agents: &AgentMap, year: u32) -> AgentGraph {
+/// that could own the process (see [`get_ownable_process_ids`]), for processes operating in the
+/// year. Processes without inputs or outputs use `Source` and `Sink` nodes, respectively.
+fn create_agent_graph_for_year(
+    processes: &ProcessMap,
+    agents: &AgentMap,
+    user_assets: &[UserAsset],
+    year: u32,
+) -> AgentGraph {
     let mut graph = Graph::new();
     let mut node_index = HashMap::new();
 
     for agent in agents.values() {
         for region_id in &agent.regions {
-            // A process may appear in multiple commodity-specific search spaces.
-            let search_space_process_ids: HashSet<_> = agent
-                .search_space
-                .iter()
-                .filter(|((_, search_region, search_year), _)| {
-                    search_region == region_id && *search_year == year
-                })
-                .flat_map(|(_, search_space)| search_space.iter().map(|process| &process.id))
-                .collect();
+            let ownable_process_ids = get_ownable_process_ids(agent, user_assets, region_id);
 
             for process in processes
                 .values()
-                .filter(|process| search_space_process_ids.contains(&process.id))
+                .filter(|process| ownable_process_ids.contains(&process.id))
             {
                 let Some(flows) = process.flows_for_year(&(region_id.clone(), year)) else {
                     // Process doesn't operate in this region/year
@@ -213,12 +234,13 @@ fn create_agent_graph_for_year(processes: &ProcessMap, agents: &AgentMap, year: 
 pub fn build_agent_graphs_for_model(
     processes: &ProcessMap,
     agents: &AgentMap,
+    user_assets: &[UserAsset],
     years: &[u32],
 ) -> IndexMap<u32, AgentGraph> {
     years
         .iter()
         .map(|&year| {
-            let graph = create_agent_graph_for_year(processes, agents, year);
+            let graph = create_agent_graph_for_year(processes, agents, user_assets, year);
             (year, graph)
         })
         .collect()
@@ -584,7 +606,7 @@ mod tests {
         );
         agents.insert(secondary_owner_id.clone(), secondary_owner);
 
-        let graphs = build_agent_graphs_for_model(&processes, &agents, &[year]);
+        let graphs = build_agent_graphs_for_model(&processes, &agents, &[], &[year]);
         let graph = &graphs[&year];
 
         assert_eq!(graph.node_count(), 3);
@@ -683,7 +705,7 @@ mod tests {
         agents.insert(input_agent_id.clone(), input_agent);
         agents.insert(output_agent_id.clone(), output_agent);
 
-        let graphs = build_agent_graphs_for_model(&processes, &agents, &[year]);
+        let graphs = build_agent_graphs_for_model(&processes, &agents, &[], &[year]);
         let graph = &graphs[&year];
         let input_node = graph_node(
             graph,
