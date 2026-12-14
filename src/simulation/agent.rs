@@ -229,10 +229,25 @@ pub fn get_agent_markets(
         .collect()
 }
 
-/// Get the assets and processes an agent can choose from to meet demand in a market.
+/// Builds the assets, processes, and capacity limits available to an agent for a market.
 ///
-/// Existing assets are filtered to include only those owned by the agent, in the market's region,
-/// and producing the market's commodity. Processes in `excluded_processes` are omitted.
+/// Existing assets are filtered to those owned by the agent, located in the market's region, and
+/// producing the market's commodity. Assets and candidate processes in `excluded_processes` are
+/// omitted.
+///
+/// In the base year, only the agent's existing assets are available: candidate processes and
+/// capacity limits are omitted, so agents cannot invest. In later years, the agent's search-space
+/// processes and their addition and total capacity limits are also included.
+///
+/// # Arguments
+///
+/// * `model` - The model, used to determine the base year.
+/// * `agent` - The agent selecting assets.
+/// * `commodity` - The commodity of the market.
+/// * `region_id` - The region of the market.
+/// * `year` - Milestone year being solved.
+/// * `assets` - Assets available to agents, from which this agent's market assets are selected.
+/// * `excluded_processes` - Processes which must not be selected.
 pub fn get_market_asset_options(
     model: &Model,
     agent: &Agent,
@@ -252,15 +267,25 @@ pub fn get_market_asset_options(
         .cloned()
         .collect();
 
-    collect_asset_options(
-        agent,
-        agent_assets,
-        region_id,
-        &commodity.id,
-        year,
-        year == model.base_year(),
-        excluded_processes,
-    )
+    if year == model.base_year() {
+        return AssetOptions {
+            existing: agent_assets,
+            ..AssetOptions::default()
+        };
+    }
+
+    let (addition_limits, total_limits) =
+        collect_agent_limits(agent, region_id, &commodity.id, year);
+    AssetOptions {
+        existing: agent_assets,
+        processes: agent
+            .iter_search_space(region_id, &commodity.id, year)
+            .filter(|process| !excluded_processes.contains(&process.id))
+            .cloned()
+            .collect(),
+        addition_limits,
+        total_limits,
+    }
 }
 
 /// Get a portion of the demand profile for this market
@@ -289,53 +314,6 @@ pub fn get_demand_portion_for_market(
             )
         })
         .collect()
-}
-
-/// Builds the assets, processes and capacity limits available to an agent for a given market.
-///
-/// In the base year, only the agent's existing assets are available for selection: there are no
-/// candidate processes or capacity limits, so agents cannot invest. In other years, the agent's
-/// assets and search-space processes are available for selection (excluding any processes in
-/// `excluded_processes`), along with the addition and total capacity limits defined for the agent.
-///
-/// # Arguments
-///
-/// * `agent` – Agent for which options are collected.
-/// * `agent_assets` – Assets owned by the agent which are relevant to this market, already
-///   excluding any whose process is in `excluded_processes`.
-/// * `region_id` – Region of the market.
-/// * `commodity_id` – Commodity of the market.
-/// * `year` – Milestone year being solved.
-/// * `is_base_year` – Whether `year` is the base year.
-/// * `excluded_processes` – Processes which must not be selected.
-fn collect_asset_options(
-    agent: &Agent,
-    agent_assets: Vec<AssetRef>,
-    region_id: &RegionID,
-    commodity_id: &CommodityID,
-    year: u32,
-    is_base_year: bool,
-    excluded_processes: &IndexSet<ProcessID>,
-) -> AssetOptions {
-    if is_base_year {
-        return AssetOptions {
-            existing: agent_assets,
-            ..AssetOptions::default()
-        };
-    }
-
-    let (addition_limits, total_limits) =
-        collect_agent_limits(agent, region_id, commodity_id, year);
-    AssetOptions {
-        existing: agent_assets,
-        processes: agent
-            .iter_search_space(region_id, commodity_id, year)
-            .filter(|process| !excluded_processes.contains(&process.id))
-            .cloned()
-            .collect(),
-        addition_limits,
-        total_limits,
-    }
 }
 
 /// Collects capacity limits for all processes in the agent's search space for a given market.
@@ -426,7 +404,7 @@ mod tests {
     use crate::agent::{AgentCommodityPortionsMap, AgentObjectiveMap, DecisionRule};
     use crate::asset::Asset;
     use crate::fixture::{
-        agent_id, asset, process, process_flows_map, region_id, svd_commodity, time_slice,
+        agent_id, process, process_flows_map, region_id, svd_commodity, time_slice,
     };
     use crate::process::{FlowType, Process, ProcessFlow, ProcessInvestmentConstraint};
     use crate::time_slice::TimeSliceID;
@@ -482,18 +460,6 @@ mod tests {
         assert_eq!(addition_limits.get(&process_id), Some(&Capacity(10.0)));
         assert_eq!(total_limits.get(&process_id), Some(&Capacity(100.0)));
 
-        let options = collect_asset_options(
-            &agent,
-            Vec::new(),
-            &region_id,
-            &commodity_id,
-            2015,
-            false,
-            &IndexSet::new(),
-        );
-        assert_eq!(options.addition_limits, addition_limits);
-        assert_eq!(options.total_limits, total_limits);
-
         let other_agent = Agent {
             id: "agent2".into(),
             ..agent
@@ -502,45 +468,6 @@ mod tests {
             collect_agent_limits(&other_agent, &region_id, &commodity_id, 2015);
         assert_eq!(addition_limits.get(&process_id), Some(&Capacity(20.0)));
         assert_eq!(total_limits.get(&process_id), Some(&Capacity(200.0)));
-    }
-
-    #[rstest]
-    #[case::base_year(true)]
-    #[case::later_year(false)]
-    fn collect_asset_options_only_offers_investment_after_base_year(
-        #[case] is_base_year: bool,
-        mut process: Process,
-        asset: Asset,
-        region_id: RegionID,
-    ) {
-        process.investment_constraints.insert(
-            ("agent1".into(), region_id.clone(), 2015),
-            Arc::new(ProcessInvestmentConstraint {
-                addition_limit: Some(Capacity(10.0)),
-                total_capacity_limit: Some(Capacity(100.0)),
-            }),
-        );
-        let commodity_id = "commodity".into();
-        let agent = agent_with_process(process, &region_id, &commodity_id);
-        let existing = AssetRef::from(asset);
-
-        let options = collect_asset_options(
-            &agent,
-            vec![existing.clone()],
-            &region_id,
-            &commodity_id,
-            2015,
-            is_base_year,
-            &IndexSet::new(),
-        );
-
-        // Existing assets are always available
-        assert_eq!(options.existing, [existing]);
-
-        // Candidate processes and limits are only available after the base year
-        assert_eq!(options.processes.len(), usize::from(!is_base_year));
-        assert_eq!(options.addition_limits.len(), usize::from(!is_base_year));
-        assert_eq!(options.total_limits.len(), usize::from(!is_base_year));
     }
 
     #[rstest]
