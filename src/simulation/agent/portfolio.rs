@@ -10,8 +10,8 @@ use crate::output::DebugDataWriter;
 use crate::process::{Process, ProcessID};
 use crate::region::RegionID;
 use crate::simulation::agent::{
-    AllDemandMap, AssetOptions, DemandMap, Selection, get_agent_markets, get_market_inputs,
-    update_demand_with_inputs,
+    AllDemandMap, AssetOptions, DemandMap, Selection, get_agent_markets,
+    get_demand_portion_for_market, get_market_asset_options, update_demand_with_inputs,
 };
 use crate::simulation::prices::Prices;
 use crate::units::Capacity;
@@ -68,14 +68,19 @@ pub fn run_agent(
             agent.id
         );
         let commodity = &model.commodities[&commodity_id];
-        let (market_demand, options) = get_market_inputs(
+        let market_demand = get_demand_portion_for_market(
+            &model.time_slice_info,
+            &net_demand,
+            commodity,
+            region_id,
+            commodity_portion,
+        );
+        let options = get_market_asset_options(
             model,
             agent,
-            commodity_portion,
             commodity,
             region_id,
             year,
-            &net_demand,
             assets,
             excluded_processes,
         );

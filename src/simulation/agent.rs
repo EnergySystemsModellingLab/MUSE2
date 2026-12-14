@@ -229,41 +229,19 @@ pub fn get_agent_markets(
         .collect()
 }
 
-/// Get the agent's portion of demand for a market, along with the assets and processes it can
-/// choose from to meet it.
+/// Get the assets and processes an agent can choose from to meet demand in a market.
 ///
-/// # Arguments
-///
-/// * `model` - The model
-/// * `agent` - The agent selecting assets
-/// * `commodity_portion` - The agent's portion of the commodity in this market
-/// * `commodity` - The commodity of the market
-/// * `region_id` - The region of the market
-/// * `year` - Milestone year being solved
-/// * `demand` - Net demand profiles available to all markets
-/// * `assets` - Assets available to agents
-/// * `excluded_processes` - Processes which must not be selected
-#[allow(clippy::too_many_arguments)]
-pub fn get_market_inputs(
+/// Existing assets are filtered to include only those owned by the agent, in the market's region,
+/// and producing the market's commodity. Processes in `excluded_processes` are omitted.
+pub fn get_market_asset_options(
     model: &Model,
     agent: &Agent,
-    commodity_portion: Dimensionless,
     commodity: &Commodity,
     region_id: &RegionID,
     year: u32,
-    demand: &AllDemandMap,
     assets: &[AssetRef],
     excluded_processes: &IndexSet<ProcessID>,
-) -> (DemandMap, AssetOptions) {
-    // Get demand portion for this market for this agent in this year
-    let demand_portion_for_market = get_demand_portion_for_market(
-        &model.time_slice_info,
-        demand,
-        commodity,
-        region_id,
-        commodity_portion,
-    );
-
+) -> AssetOptions {
     // Collect the relevant assets owned by this agent
     let agent_assets: Vec<AssetRef> = assets
         .iter()
@@ -274,7 +252,7 @@ pub fn get_market_inputs(
         .cloned()
         .collect();
 
-    let options = collect_asset_options(
+    collect_asset_options(
         agent,
         agent_assets,
         region_id,
@@ -282,9 +260,7 @@ pub fn get_market_inputs(
         year,
         year == model.base_year(),
         excluded_processes,
-    );
-
-    (demand_portion_for_market, options)
+    )
 }
 
 /// Get a portion of the demand profile for this market
