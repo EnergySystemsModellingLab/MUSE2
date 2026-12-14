@@ -196,7 +196,9 @@ pub fn handle_run_command(model_path: &Path, opts: &RunOpts, logger: SetLogger) 
     info!("Starting MUSE2 v{}", env!("CARGO_PKG_VERSION"));
 
     // Load the model to run
+    let loading_start = Instant::now();
     let model = load_model(&model_path).context("Failed to load model.")?;
+    let loading_time = loading_start.elapsed().as_secs_f64() * 1000.0;
     info!("Loaded model from {}", model_path.display());
     info!("Output folder: {}", output_path.display());
 
@@ -214,6 +216,7 @@ pub fn handle_run_command(model_path: &Path, opts: &RunOpts, logger: SetLogger) 
         start.elapsed().as_secs_f64() * 1000.0
     );
 
+    info!("--- Time spent reading and validating model files: {loading_time:.1}ms");
     info!(
         "--- Total time spent in agent optimisations: {:.1}ms",
         InvestmentContext::total_time()
@@ -234,8 +237,11 @@ pub fn handle_validate_command(model_path: &Path) -> Result<()> {
     log::init(&settings.log_level, None).context("Failed to initialise logging.")?;
 
     // Load/validate the model
+    let start = Instant::now();
     load_model(model_path).context("Failed to validate model.")?;
+    let loading_time = start.elapsed().as_secs_f64() * 1000.0;
     info!("Model validation successful!");
+    info!("--- Time spent reading and validating model files: {loading_time:.1}ms");
 
     Ok(())
 }

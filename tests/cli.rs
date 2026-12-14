@@ -12,6 +12,16 @@ const EXAMPLE_NAME: &str = "simple";
 const MODEL_DIR: &str = "examples/simple";
 const PATCH_EXAMPLE_NAME: &str = "simple_tranche_size";
 
+fn check_loading_time(output: &str) {
+    let timing = output
+        .lines()
+        .find_map(|line| line.split_once("--- Time spent reading and validating model files: "))
+        .map(|(_, time)| time)
+        .expect("Model loading timing missing");
+    let milliseconds: f64 = timing.strip_suffix("ms").unwrap().parse().unwrap();
+    assert!(milliseconds.is_finite() && milliseconds >= 0.0);
+}
+
 /// Test the `help` command
 #[test]
 fn check_help_command() {
@@ -32,12 +42,14 @@ fn check_run_command() {
     // Save results to non-existent directory to check that directory creation works
     let tempdir = tempdir().unwrap();
     let output_dir = tempdir.path().join("results");
-    assert_muse2_runs(&[
+    let output = get_muse2_stdout(&[
         "run",
         MODEL_DIR,
         "--output-dir",
         &output_dir.to_string_lossy(),
     ]);
+    check_loading_time(&output);
+    check_loading_time(&std::fs::read_to_string(output_dir.join("muse2_info.log")).unwrap());
 }
 
 /// Test the `run` command fails if model inside output folder
@@ -78,7 +90,8 @@ fn check_save_graphs_command() {
 /// Test the `validate` command
 #[test]
 fn check_validate_command() {
-    assert_muse2_runs(&["validate", MODEL_DIR]);
+    let output = get_muse2_stdout(&["validate", MODEL_DIR]);
+    check_loading_time(&output);
 }
 
 /// Test the `example list` command

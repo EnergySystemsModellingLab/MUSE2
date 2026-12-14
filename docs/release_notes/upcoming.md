@@ -2,6 +2,7 @@
 
 ## New features
 
+- Model file reading and validation time is now reported in the run and validate commands ([#1642])
 - Seasonal/annual utilisation penalties are now included in the investment mini-dispatch ([#1548])
 - The number of price calculation iterations for cyclically-dependent markets can now be configured
  with `price_cycle_iterations` in `model.toml` (default: 1)
@@ -43,3 +44,4 @@
 [#1574]: https://github.com/EnergySystemsModellingLab/MUSE2/pull/1574
 [#1603]: https://github.com/EnergySystemsModellingLab/MUSE2/pull/1603
 [#1619]: https://github.com/EnergySystemsModellingLab/MUSE2/issues/1619
+[#1642]: https://github.com/EnergySystemsModellingLab/MUSE2/issues/1642
