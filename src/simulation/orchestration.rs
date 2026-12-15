@@ -167,13 +167,14 @@ pub fn run_cycle(
     writer: &mut DataWriter,
 ) -> Result<Selection> {
     let is_feedback_asset = |asset: &AssetRef| {
-        asset.agent_id().is_some_and(|agent_id| {
-            feedback_processes.contains(&(
-                asset.process_id().clone(),
-                asset.region_id().clone(),
-                agent_id.clone(),
-            ))
-        })
+        feedback_processes.contains(&(
+            asset.process_id().clone(),
+            asset.region_id().clone(),
+            asset
+                .agent_id()
+                .expect("Assets must come from the commissioned or ready asset pool")
+                .clone(),
+        ))
     };
 
     // First pass: iterate over the agents in order, considering all processes
