@@ -1,0 +1,16 @@
+src/cli.rs
+  h_e76403a1cd4bf1 2
+src/graph/agents.rs
+  h_e76403a1cd4bf1 28,430,439
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "ceb000f63ca5ffe2817874a713d907b26e82f000",
+  "prompts": {},
+  "humans": {
+    "h_e76403a1cd4bf1": {
+      "author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    }
+  }
+}

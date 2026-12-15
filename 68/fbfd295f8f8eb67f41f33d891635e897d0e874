@@ -1,0 +1,33 @@
+src/simulation/agent.rs
+  s_8e1e9fb31b28d4::t_df457c1b8e60a0 232,234-236,244
+src/simulation/agent/competitive.rs
+  s_8e1e9fb31b28d4::t_a94242d369e3a7 21
+  s_8e1e9fb31b28d4::t_df457c1b8e60a0 20,81-88
+src/simulation/agent/population.rs
+  s_8e1e9fb31b28d4::t_a94242d369e3a7 21
+  s_8e1e9fb31b28d4::t_df457c1b8e60a0 20,77-84
+src/simulation/agent/portfolio.rs
+  s_8e1e9fb31b28d4::t_df457c1b8e60a0 13,71-78
+  s_8e1e9fb31b28d4::t_a94242d369e3a7 14
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "68fbfd295f8f8eb67f41f33d891635e897d0e874",
+  "prompts": {},
+  "humans": {
+    "h_e76403a1cd4bf1": {
+      "author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    }
+  },
+  "sessions": {
+    "s_8e1e9fb31b28d4": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "6e660172-0083-4b7b-bf13-2cb00146af61",
+        "model": "unknown"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    }
+  }
+}

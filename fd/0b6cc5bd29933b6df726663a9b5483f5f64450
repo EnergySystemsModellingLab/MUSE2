@@ -1,0 +1,18 @@
+tests/data/circularity_between_agents/asset_capacities.csv
+  h_e76403a1cd4bf1 24-27,34-35,38-39,42-43
+tests/data/circularity_between_agents/assets.csv
+  h_e76403a1cd4bf1 17-20,23-24,27-28
+tests/data/circularity_between_agents/commodity_flows.csv
+  h_e76403a1cd4bf1 2-81,466-513,674-753,818-849,914-1025,1170-1281,1410-1521
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "fd0b6cc5bd29933b6df726663a9b5483f5f64450",
+  "prompts": {},
+  "humans": {
+    "h_e76403a1cd4bf1": {
+      "author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    }
+  }
+}
