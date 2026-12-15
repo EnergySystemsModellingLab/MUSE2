@@ -11,6 +11,12 @@ static INVESTMENT_TIME: LazyLock<Mutex<f64>> = LazyLock::new(|| Mutex::new(0.0))
 // Global variable to store the total time spent in dispatch steps
 static DISPATCH_TIME: LazyLock<Mutex<f64>> = LazyLock::new(|| Mutex::new(0.0));
 
+// Global variable to store the total time spent loading and validating the model
+static LOAD_MODEL_TIME: LazyLock<Mutex<f64>> = LazyLock::new(|| Mutex::new(0.0));
+
+// Global variable to store the total time spent calculating prices
+static PRICES_TIME: LazyLock<Mutex<f64>> = LazyLock::new(|| Mutex::new(0.0));
+
 /// Trait providing the context of actions to be carried by the timer
 pub trait TimeContext {
     /// Adds the label to be used in the logs
@@ -92,8 +98,48 @@ impl TimeContext for DispatchContext {
     }
 }
 
+/// Model loading context, using a fixed label in logs and accumulating
+/// the time in the `LOAD_MODEL_TIME` variable
+pub struct LoadModelContext;
+impl TimeContext for LoadModelContext {
+    fn label(_: &CallerContext) -> String {
+        "Model loading".to_string()
+    }
+    fn accumulate(milliseconds: &f64) {
+        let mut load_model_time = LOAD_MODEL_TIME.lock().unwrap();
+        *load_model_time += *milliseconds;
+    }
+    fn total_time() -> f64 {
+        let load_model_time = LOAD_MODEL_TIME.lock().unwrap();
+        *load_model_time
+    }
+}
+
+/// Price calculation context, using a fixed label in logs and accumulating
+/// the time in the `PRICES_TIME` variable
+pub struct PricesContext;
+impl TimeContext for PricesContext {
+    fn label(_: &CallerContext) -> String {
+        "Price calculation".to_string()
+    }
+    fn accumulate(milliseconds: &f64) {
+        let mut prices_time = PRICES_TIME.lock().unwrap();
+        *prices_time += *milliseconds;
+    }
+    fn total_time() -> f64 {
+        let prices_time = PRICES_TIME.lock().unwrap();
+        *prices_time
+    }
+}
+
 /// Investment context for timing a function call
 pub type InvestmentTimer = GenericTimer<InvestmentContext>;
 
 /// Dispatch context for timing a function call
 pub type DispatchTimer = GenericTimer<DispatchContext>;
+
+/// Model loading context for timing a function call
+pub type LoadModelTimer = GenericTimer<LoadModelContext>;
+
+/// Price calculation context for timing a function call
+pub type PricesTimer = GenericTimer<PricesContext>;
