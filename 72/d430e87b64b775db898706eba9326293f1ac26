@@ -1,0 +1,27 @@
+src/graph/agents.rs
+  s_e0a9af34482522::t_86af94741fcc04 564,585,604-605,607-608,613-616,621-622,627,631-633,638,648-649
+  h_e76403a1cd4bf1 161,172-176,179-184,187,192,195
+  s_e0a9af34482522::t_173ec27ad089c9 132-134
+  s_e0a9af34482522::t_d231149d506326 135-136
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "72d430e87b64b775db898706eba9326293f1ac26",
+  "prompts": {},
+  "humans": {
+    "h_e76403a1cd4bf1": {
+      "author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    }
+  },
+  "sessions": {
+    "s_e0a9af34482522": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "d25775e1-c309-445c-b536-5829607ac787",
+        "model": "unknown"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    }
+  }
+}
