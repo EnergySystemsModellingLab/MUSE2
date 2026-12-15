@@ -4,6 +4,7 @@ use crate::graph::validate::validate_commodity_graphs_for_model;
 use crate::graph::{CommoditiesGraph, build_commodity_graphs_for_model};
 use crate::id::{HasID, ID};
 use crate::model::{Model, ModelParameters};
+use crate::timeit::LoadModelTimer;
 use crate::units::UnitType;
 use anyhow::{Context, Result, bail, ensure};
 use float_cmp::approx_eq;
@@ -259,6 +260,7 @@ where
 /// # Returns
 ///
 /// The static model data ([`Model`]) or an error.
+#[context_manager::wrap(LoadModelTimer)]
 pub fn load_model<P: AsRef<Path>>(model_dir: P) -> Result<Model> {
     let model_params = ModelParameters::from_path(&model_dir)?;
 

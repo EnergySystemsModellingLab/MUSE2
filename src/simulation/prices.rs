@@ -9,6 +9,7 @@ use crate::simulation::ActivityMap;
 use crate::simulation::dispatch::Solution;
 use crate::simulation::market::MarketSet;
 use crate::time_slice::{TimeSliceID, TimeSliceInfo, TimeSliceSelection};
+use crate::timeit::PricesTimer;
 use crate::units::{Activity, Dimensionless, Flow, MoneyPerFlow, UnitType, Year};
 use anyhow::Result;
 use indexmap::IndexMap;
@@ -122,6 +123,7 @@ pub fn calculate_prices_from_solutions(
 /// # Returns
 ///
 /// Market prices and fallback prices. The `shadow` prices are left empty.
+#[context_manager::wrap(PricesTimer)]
 pub fn calculate_prices(
     model: &Model,
     activity: &ActivityMap,
