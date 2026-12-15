@@ -129,9 +129,11 @@ fn get_ownable_process_ids<'a>(
 /// Creates an agent-to-agent graph of commodity flows for a given year.
 ///
 /// Each market node is mapped directly to its agent, so an agent is represented by a single node
-/// even when it owns shares of multiple commodities. Edges retain the process, region, and agent
-/// that could own the process (see [`get_ownable_process_ids`]), for processes operating in the
-/// year. Processes without inputs or outputs use `Source` and `Sink` nodes, respectively.
+/// even when it owns shares of multiple commodities. Any agent with a share of an input commodity
+/// can supply it, whereas outputs only serve the agent that could own the process. Edges retain
+/// the process, region, and agent that could own the process (see [`get_ownable_process_ids`]),
+/// for processes operating in the year. Processes with no agent-supplied inputs or outputs (e.g.
+/// only OTH flows) use `Source` and `Sink` nodes, respectively.
 fn create_agent_graph_for_year(
     processes: &ProcessMap,
     agents: &AgentMap,
@@ -156,6 +158,7 @@ fn create_agent_graph_for_year(
 
                 let (input_flows, output_flows): (Vec<_>, Vec<_>) = flows
                     .values()
+                    .filter(|flow| flow.direction() != FlowDirection::Zero)
                     .partition(|flow| flow.direction() == FlowDirection::Input);
 
                 // Commodities enter a common regional market, so any agent with a share can
@@ -166,29 +169,31 @@ fn create_agent_graph_for_year(
                         get_agent_market_nodes(agents, &flow.commodity.id, region_id, year)
                     })
                     .collect();
-                // Keep each output's primary/secondary status while mapping its market to agents.
+
+                // Outputs only serve the demand portion of the owning agent. Outputs of commodities
+                // the owner has no share of serve no agent. Keep each output's primary/secondary
+                // status.
+                let owner = AgentGraphNode::Agent(agent.id.clone(), region_id.clone());
                 let mut outputs: Vec<_> = output_flows
                     .iter()
-                    .flat_map(|flow| {
+                    .filter(|flow| {
+                        agent
+                            .commodity_portions
+                            .contains_key(&(flow.commodity.id.clone(), year))
+                    })
+                    .map(|flow| {
                         let is_primary =
                             process.primary_output.as_ref() == Some(&flow.commodity.id);
-                        get_agent_market_nodes(agents, &flow.commodity.id, region_id, year)
-                            .into_iter()
-                            .map(move |node| (node, is_primary))
+                        (owner.clone(), is_primary)
                     })
                     .collect();
 
                 // Use `Source` node if no inputs, `Sink` node if no outputs
-                if input_flows.is_empty() {
+                if inputs.is_empty() {
                     inputs.push(AgentGraphNode::Source);
                 }
-                if output_flows.is_empty() {
+                if outputs.is_empty() {
                     outputs.push((AgentGraphNode::Sink, false));
-                }
-
-                // Skip processes when no owned market is available on either side.
-                if inputs.is_empty() || outputs.is_empty() {
-                    continue;
                 }
 
                 // Create edges from all inputs to all outputs.
@@ -556,7 +561,7 @@ mod tests {
     }
 
     #[test]
-    fn graph_connects_shared_markets_only_to_agents_with_shares() {
+    fn graph_connects_outputs_only_to_owning_agent() {
         let region_id: RegionID = "GBR".into();
         let input_commodity = commodity("commodity1");
         let primary_commodity = commodity("commodity2");
@@ -577,7 +582,7 @@ mod tests {
         let mut agents = agents(IndexSet::from([region_id.clone()]));
         let input_agent_id: AgentID = "agent1".into();
         let process_agent_id: AgentID = "agent2".into();
-        let secondary_owner_id: AgentID = "agent3".into();
+        let other_shareholder_id: AgentID = "agent3".into();
         agents
             .get_mut(&input_agent_id)
             .unwrap()
@@ -596,38 +601,41 @@ mod tests {
             .commodity_portions
             .insert((secondary_commodity.id.clone(), year), Dimensionless(0.5));
         agents.insert(process_agent_id.clone(), process_agent);
-        let secondary_owner = agent_with_share(
+        // Shares both output commodities but doesn't own the process
+        let mut other_shareholder = agent_with_share(
             &template,
-            secondary_owner_id.clone(),
-            &secondary_commodity,
+            other_shareholder_id.clone(),
+            &primary_commodity,
             &region_id,
             year,
             None,
         );
-        agents.insert(secondary_owner_id.clone(), secondary_owner);
+        other_shareholder
+            .commodity_portions
+            .insert((secondary_commodity.id.clone(), year), Dimensionless(0.5));
+        agents.insert(other_shareholder_id.clone(), other_shareholder);
 
         let graphs = build_agent_graphs_for_model(&processes, &agents, &[], &[year]);
         let graph = &graphs[&year];
 
-        assert_eq!(graph.node_count(), 3);
-        assert_eq!(graph.edge_count(), 3);
+        assert_eq!(graph.node_count(), 2);
+        assert_eq!(graph.edge_count(), 2);
         let input_node = graph_node(
             graph,
             &AgentGraphNode::Agent(input_agent_id.clone(), region_id.clone()),
         );
-        let primary_output_node = graph_node(
+        let owner_node = graph_node(
             graph,
             &AgentGraphNode::Agent(process_agent_id.clone(), region_id.clone()),
         );
-        let secondary_output_node = graph_node(
-            graph,
-            &AgentGraphNode::Agent(secondary_owner_id.clone(), region_id.clone()),
-        );
+        assert!(!graph.node_weights().any(|node| {
+            node == &AgentGraphNode::Agent(other_shareholder_id.clone(), region_id.clone())
+        }));
 
         assert!(has_edge(
             graph,
             input_node,
-            primary_output_node,
+            owner_node,
             &AgentGraphEdge::Primary(
                 "producer".into(),
                 region_id.clone(),
@@ -637,18 +645,8 @@ mod tests {
         assert!(has_edge(
             graph,
             input_node,
-            primary_output_node,
-            &AgentGraphEdge::Secondary(
-                "producer".into(),
-                region_id.clone(),
-                process_agent_id.clone(),
-            ),
-        ));
-        assert!(has_edge(
-            graph,
-            input_node,
-            secondary_output_node,
-            &AgentGraphEdge::Secondary("producer".into(), region_id, process_agent_id,),
+            owner_node,
+            &AgentGraphEdge::Secondary("producer".into(), region_id, process_agent_id),
         ));
     }
 
