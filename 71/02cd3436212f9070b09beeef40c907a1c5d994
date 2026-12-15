@@ -1,0 +1,30 @@
+src/input.rs
+  s_7c5804f7b2a4e4::t_65eb2ee7006417 7,263
+src/timeit.rs
+  s_7c5804f7b2a4e4::t_65eb2ee7006417 14-19,101-134,140-145
+src/simulation/prices.rs
+  s_7c5804f7b2a4e4::t_65eb2ee7006417 12,126
+src/cli.rs
+  s_7c5804f7b2a4e4::t_65eb2ee7006417 7-9,219-222,231-234
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7102cd3436212f9070b09beeef40c907a1c5d994",
+  "prompts": {},
+  "humans": {
+    "h_e76403a1cd4bf1": {
+      "author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    }
+  },
+  "sessions": {
+    "s_7c5804f7b2a4e4": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "1b170474-1acf-4abb-9b37-c95b3e88bab9",
+        "model": "unknown"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    }
+  }
+}
