@@ -132,8 +132,9 @@ fn get_ownable_process_ids<'a>(
 /// even when it owns shares of multiple commodities. Any agent with a share of an input commodity
 /// can supply it, whereas outputs only serve the agent that could own the process. Edges retain
 /// the process, region, and agent that could own the process (see [`get_ownable_process_ids`]),
-/// for processes operating in the year. Processes with no agent-supplied inputs or outputs (e.g.
-/// only OTH flows) use `Source` and `Sink` nodes, respectively.
+/// for processes operating in the year. Processes with no agent-supplied inputs (e.g. only OTH
+/// flows) use the `Source` node, and those with no outputs the owning agent has a share of use the
+/// `Sink` node.
 fn create_agent_graph_for_year(
     processes: &ProcessMap,
     agents: &AgentMap,
@@ -163,7 +164,7 @@ fn create_agent_graph_for_year(
 
                 // Commodities enter a common regional market, so any agent with a share can
                 // supply this process's input.
-                let mut inputs: Vec<_> = input_flows
+                let mut inputs: IndexSet<_> = input_flows
                     .iter()
                     .flat_map(|flow| {
                         get_agent_market_nodes(agents, &flow.commodity.id, region_id, year)
@@ -172,9 +173,9 @@ fn create_agent_graph_for_year(
 
                 // Outputs only serve the demand portion of the owning agent. Outputs of commodities
                 // the owner has no share of serve no agent. Keep each output's primary/secondary
-                // status.
+                // status. Duplicates (e.g. several secondary outputs) collapse into one entry.
                 let owner = AgentGraphNode::Agent(agent.id.clone(), region_id.clone());
-                let mut outputs: Vec<_> = output_flows
+                let mut outputs: IndexSet<_> = output_flows
                     .iter()
                     .filter(|flow| {
                         agent
@@ -190,15 +191,14 @@ fn create_agent_graph_for_year(
 
                 // Use `Source` node if no inputs, `Sink` node if no outputs
                 if inputs.is_empty() {
-                    inputs.push(AgentGraphNode::Source);
+                    inputs.insert(AgentGraphNode::Source);
                 }
                 if outputs.is_empty() {
-                    outputs.push((AgentGraphNode::Sink, false));
+                    outputs.insert((AgentGraphNode::Sink, false));
                 }
 
-                // Create edges from all inputs to all outputs.
-                // Multiple markets owned by the same agent can create parallel edges. Edges from
-                // an agent to itself are skipped.
+                // Create edges from all inputs to all outputs. Edges from an agent to itself are
+                // skipped.
                 for (input, (output, is_primary)) in iproduct!(inputs, outputs) {
                     if input == output {
                         continue;
@@ -210,22 +210,16 @@ fn create_agent_graph_for_year(
                         .entry(output.clone())
                         .or_insert_with(|| graph.add_node(output.clone()));
 
+                    let edge_kind: fn(ProcessID, RegionID, AgentID) -> AgentGraphEdge =
+                        if is_primary {
+                            AgentGraphEdge::Primary
+                        } else {
+                            AgentGraphEdge::Secondary
+                        };
                     graph.add_edge(
                         source_node_index,
                         target_node_index,
-                        if is_primary {
-                            AgentGraphEdge::Primary(
-                                process.id.clone(),
-                                region_id.clone(),
-                                agent.id.clone(),
-                            )
-                        } else {
-                            AgentGraphEdge::Secondary(
-                                process.id.clone(),
-                                region_id.clone(),
-                                agent.id.clone(),
-                            )
-                        },
+                        edge_kind(process.id.clone(), region_id.clone(), agent.id.clone()),
                     );
                 }
             }
