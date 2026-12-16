@@ -94,10 +94,7 @@ fn get_agent_market_nodes(
     agents
         .values()
         .filter(|agent| {
-            agent.regions.contains(region_id)
-                && agent
-                    .commodity_portions
-                    .contains_key(&(commodity_id.clone(), year))
+            agent.regions.contains(region_id) && agent.is_responsible_for(commodity_id, year)
         })
         .map(|agent| AgentGraphNode::Agent(agent.id.clone(), region_id.clone()))
         .collect()
@@ -169,11 +166,7 @@ fn create_agent_graph_for_year(
                 let num_owned_flows = input_flows
                     .iter()
                     .chain(&output_flows)
-                    .filter(|flow| {
-                        agent
-                            .commodity_portions
-                            .contains_key(&(flow.commodity.id.clone(), year))
-                    })
+                    .filter(|flow| agent.is_responsible_for(&flow.commodity.id, year))
                     .count();
                 ensure!(
                     agent.agent_type == AgentType::Portfolio || num_owned_flows <= 1,
@@ -200,11 +193,7 @@ fn create_agent_graph_for_year(
                 let owner = AgentGraphNode::Agent(agent.id.clone(), region_id.clone());
                 let mut outputs: IndexSet<_> = output_flows
                     .iter()
-                    .filter(|flow| {
-                        agent
-                            .commodity_portions
-                            .contains_key(&(flow.commodity.id.clone(), year))
-                    })
+                    .filter(|flow| agent.is_responsible_for(&flow.commodity.id, year))
                     .map(|flow| {
                         let is_primary =
                             process.primary_output.as_ref() == Some(&flow.commodity.id);

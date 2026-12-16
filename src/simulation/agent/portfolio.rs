@@ -10,7 +10,7 @@ use crate::output::DebugDataWriter;
 use crate::process::{Process, ProcessID};
 use crate::region::RegionID;
 use crate::simulation::agent::{
-    AllDemandMap, AssetOptions, DemandMap, Selection, get_agent_markets,
+    AllDemandMap, AssetOptions, DemandMap, Selection, add_own_demand, get_agent_markets,
     get_demand_portion_for_market, get_market_asset_options, update_demand_with_inputs,
 };
 use crate::simulation::prices::Prices;
@@ -30,8 +30,9 @@ use output::write_debug_info;
 /// Run the portfolio algorithm for an agent in a region, for all the markets it is responsible
 /// for.
 ///
-/// The agent's markets are solved in turn, with the demand for the inputs of selected assets
-/// accounted for in the markets that follow.
+/// The agent's markets are solved in turn. In each market, the agent meets its share of the
+/// external demand, plus all of the demand arising from the inputs of assets it selected for the
+/// markets before.
 ///
 /// # Arguments
 ///
@@ -60,7 +61,7 @@ pub fn run_agent(
     excluded_processes: &IndexSet<ProcessID>,
     mut debug_writer: Option<&mut DebugDataWriter>,
 ) -> Result<Selection> {
-    let mut net_demand = demand.clone();
+    let mut own_demand = AllDemandMap::new();
     let mut agent_selection = Selection::default();
     for (commodity_id, commodity_portion) in get_agent_markets(model, agent, region_id, year) {
         debug!(
@@ -68,13 +69,14 @@ pub fn run_agent(
             agent.id
         );
         let commodity = &model.commodities[&commodity_id];
-        let market_demand = get_demand_portion_for_market(
+        let mut market_demand = get_demand_portion_for_market(
             &model.time_slice_info,
-            &net_demand,
+            demand,
             commodity,
             region_id,
             commodity_portion,
         );
+        add_own_demand(&mut market_demand, &own_demand, commodity, region_id);
         let options = get_market_asset_options(
             model,
             agent,
@@ -95,7 +97,7 @@ pub fn run_agent(
             year,
             debug_writer.as_deref_mut(),
         )?;
-        update_demand_with_inputs(&mut net_demand, &selection.flow_map(), &selection.assets);
+        update_demand_with_inputs(&mut own_demand, &selection.flow_map(), &selection.assets);
         agent_selection.extend(selection);
     }
 
