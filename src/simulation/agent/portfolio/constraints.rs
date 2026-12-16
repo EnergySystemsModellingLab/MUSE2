@@ -1,9 +1,9 @@
 //! Constraints for the optimisation problem.
 use crate::asset::AssetRef;
-use crate::commodity::Commodity;
+use crate::commodity::CommodityID;
 use crate::model::Model;
 use crate::optimisation::Variable;
-use crate::process::ProcessID;
+use crate::process::{FlowDirection, ProcessID};
 use crate::simulation::agent::DemandMap;
 use crate::time_slice::{Season, TimeSliceID, TimeSliceInfo, TimeSliceSelection};
 use crate::units::{Capacity, MoneyPerCapacityPerYear, Year};
@@ -77,43 +77,47 @@ pub fn add_activity_constraints(
 
 /// Adds demand constraints to the problem.
 ///
-/// Constrains supply to equal demand. One equality constraint is added per time-slice selection at
-/// the commodity's balance level, requiring the sum of activity (scaled by flow coefficients) to
-/// equal the total demand for that selection.
+/// Constrains supply to equal demand in each market. One equality constraint is added per market and
+/// time-slice selection, requiring the sum of activity (scaled by flow coefficients) to equal the
+/// demand for that selection. Inputs of the commodity count negatively, so assets' consumption of a
+/// commodity is added to the demand that must be met. Secondary outputs are ignored, so demand must
+/// be met by assets with the commodity as their primary output.
 pub fn add_demand_constraints(
     problem: &mut Problem,
     assets: &[AssetRef],
-    commodity: &Commodity,
+    markets: &IndexMap<CommodityID, DemandMap>,
     time_slice_info: &TimeSliceInfo,
-    demand: &DemandMap,
     activity_vars: &IndexMap<(AssetRef, TimeSliceID), Variable>,
 ) {
-    // Create a constraint for each ts-selection
-    for ts_selection in time_slice_info.iter_selections_at_level(commodity.time_slice_level) {
-        // Collect terms: all assets in all time slices in the selection
-        let terms = assets
-            .iter()
-            .flat_map(|asset| {
-                let coefficient = asset
-                    .get_flow(&commodity.id)
-                    .expect("Asset does not contain commodity flow")
-                    .coeff
-                    .value();
+    for (commodity_id, demand) in markets {
+        // Create a constraint for each ts-selection
+        for (ts_selection, demand) in demand {
+            // Collect terms: all assets which consume the commodity or have it as their primary
+            // output, in all time slices in the selection
+            let terms = assets
+                .iter()
+                .filter_map(|asset| {
+                    let flow = asset.get_flow(commodity_id)?;
+                    (flow.direction() == FlowDirection::Input
+                        || asset.primary_output_commodity() == Some(commodity_id))
+                    .then(|| (asset, flow.coeff.value()))
+                })
+                .flat_map(|(asset, coefficient)| {
+                    ts_selection
+                        .iter(time_slice_info)
+                        .map(move |(time_slice, _)| {
+                            (
+                                activity_vars[&(asset.clone(), time_slice.clone())],
+                                coefficient,
+                            )
+                        })
+                })
+                .collect::<Vec<_>>();
 
-                ts_selection
-                    .iter(time_slice_info)
-                    .map(move |(time_slice, _)| {
-                        (
-                            activity_vars[&(asset.clone(), time_slice.clone())],
-                            coefficient,
-                        )
-                    })
-            })
-            .collect::<Vec<_>>();
-
-        // Create the constraint
-        let demand = demand[&ts_selection].value();
-        problem.add_row(demand..=demand, terms);
+            // Create the constraint
+            let demand = demand.value();
+            problem.add_row(demand..=demand, terms);
+        }
     }
 }
 

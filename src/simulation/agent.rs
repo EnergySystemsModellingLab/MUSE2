@@ -145,6 +145,16 @@ pub struct AssetOptions {
     pub total_limits: HashMap<ProcessID, Capacity>,
 }
 
+impl AssetOptions {
+    /// Add the options available for another market
+    pub fn extend(&mut self, other: AssetOptions) {
+        self.existing.extend(other.existing);
+        self.processes.extend(other.processes);
+        self.addition_limits.extend(other.addition_limits);
+        self.total_limits.extend(other.total_limits);
+    }
+}
+
 /// Demand for a given combination of commodity, region and time-slice selection
 pub type AllDemandMap = IndexMap<(CommodityID, RegionID, TimeSliceSelection), Flow>;
 
