@@ -470,19 +470,18 @@ where:
 
 - **Demand**: for each of the agent's commodities \\( c \\) and each time-slice selection
   \\( s \\) at the commodity's time-slice level, the net production of the commodity by all
-  options must equal the agent's share of the external demand, plus the agent's own net
+  options must be at least the agent's share of the external demand, plus the agent's own net
   demand from any of its assets which have already been selected (see [Agent Shares][agent-shares]):
 
   \\[
-    \sum_a \sum\_{t \in s} f\_{a,c} \cdot A\_{a,t} = \mathrm{Demand}\_{c,s}
+    \sum_a \sum\_{t \in s} f\_{a,c} \cdot A\_{a,t} \ge \mathrm{Demand}\_{c,s}
   \\]
 
   where \\( f\_{a,c} \\) is the flow coefficient of the commodity for option \\( a \\), which is
-  negative for inputs and positive for primary outputs. The agent's own consumption of a commodity
-  therefore adds to the production required, so is always met in full, regardless of the agent's
-  share. Secondary outputs are ignored, so demand must be met by options with the commodity as their
-  primary output. Minimum activity limits can make the optimisation infeasible if demand cannot be
-  met exactly.
+  negative for inputs and positive for outputs (including secondary outputs). The agent's own
+  consumption of a commodity therefore adds to the production required, so is always met in full,
+  regardless of the agent's share. Production may exceed demand, for example where a commodity is
+  a secondary output of an option needed to meet the demand for another commodity.
 
 - **Total capacity limits**: for each process \\( p \\) with a
   [total capacity limit][investment-constraints], the summed capacity of all options for that

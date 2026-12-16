@@ -354,22 +354,13 @@ pub fn collect_agent_limits(
     (addition_limits, total_limits)
 }
 
-/// Update the demand map with the input and primary output flows of a set of assets.
+/// Update the demand map with all the flows of a set of assets.
 ///
-/// Consumption by the assets increases demand and their production reduces it. This should only be
-/// applied to the own demand of the agent which owns the assets: production by one agent must not
-/// meet the demand of another.
-///
-/// Non-primary output flows are ignored, so demand profiles aren't affected by production of
-/// side-products. The result is that all commodity demands must be met by assets with that
-/// commodity as their primary output.
+/// Consumption by the assets increases demand and their production (including any secondary
+/// outputs) reduces it. This should only be applied to the own demand of the agent which owns the
+/// assets: production by one agent must not meet the demand of another.
 pub fn update_demand_with_flows(demand: &mut AllDemandMap, flows: &FlowMap, assets: &[AssetRef]) {
-    apply_flows_to_demand(demand, flows, assets, |asset, commodity_id, flow| {
-        flow < Flow(0.0)
-            || asset
-                .primary_output()
-                .is_some_and(|p| &p.commodity.id == commodity_id)
-    });
+    apply_flows_to_demand(demand, flows, assets, |_, _, _| true);
 }
 
 /// Update the demand map with the input flows of a set of assets only.
