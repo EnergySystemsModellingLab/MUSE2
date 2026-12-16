@@ -158,7 +158,8 @@ pub type AllDemandMap = IndexMap<(CommodityID, RegionID, TimeSliceSelection), Fl
 /// * `agent` - The agent selecting assets
 /// * `region_id` - The region
 /// * `year` - Milestone year being solved
-/// * `demand` - Net demand profiles available to all markets
+/// * `demand` - External demand profiles, of which the agent meets its portion
+/// * `own_demand` - Net demand from the agent's own assets, which the agent meets in full
 /// * `assets` - Assets available to agents
 /// * `prices` - Commodity prices from the previous ironing-out iteration or seed dispatch
 /// * `excluded_processes` - Processes which must not be selected
@@ -174,6 +175,7 @@ pub fn run_agent(
     region_id: &RegionID,
     year: u32,
     demand: &AllDemandMap,
+    own_demand: &AllDemandMap,
     assets: &[AssetRef],
     prices: &Prices,
     excluded_processes: &IndexSet<ProcessID>,
@@ -190,6 +192,7 @@ pub fn run_agent(
         region_id,
         year,
         demand,
+        own_demand,
         assets,
         prices,
         excluded_processes,
@@ -341,24 +344,21 @@ pub fn collect_agent_limits(
     (addition_limits, total_limits)
 }
 
-/// Update the demand map with the primary output flows of a set of assets only.
+/// Update the demand map with the input and primary output flows of a set of assets.
 ///
-/// This reduces demand by the production of the assets. It should only be applied to the demand
-/// seen by the agent which owns the assets: production by one agent must not meet the demand of
-/// another.
+/// Consumption by the assets increases demand and their production reduces it. This should only be
+/// applied to the own demand of the agent which owns the assets: production by one agent must not
+/// meet the demand of another.
 ///
 /// Non-primary output flows are ignored, so demand profiles aren't affected by production of
 /// side-products. The result is that all commodity demands must be met by assets with that
 /// commodity as their primary output.
-pub fn update_demand_with_primary_outputs(
-    demand: &mut AllDemandMap,
-    flows: &FlowMap,
-    assets: &[AssetRef],
-) {
-    apply_flows_to_demand(demand, flows, assets, |asset, commodity_id, _| {
-        asset
-            .primary_output()
-            .is_some_and(|p| &p.commodity.id == commodity_id)
+pub fn update_demand_with_flows(demand: &mut AllDemandMap, flows: &FlowMap, assets: &[AssetRef]) {
+    apply_flows_to_demand(demand, flows, assets, |asset, commodity_id, flow| {
+        flow < Flow(0.0)
+            || asset
+                .primary_output()
+                .is_some_and(|p| &p.commodity.id == commodity_id)
     });
 }
 
@@ -390,11 +390,11 @@ pub fn update_demand_with_external_inputs(
     });
 }
 
-/// Add the demand which arises from an agent's own assets to the demand for a market.
+/// Add an agent's own net demand to its share of the external demand for a market.
 ///
-/// This is needed by agents which solve their markets in turn: the agent's share of the external
-/// demand for a commodity does not include the demand from its own assets, but the agent must
-/// meet that in full.
+/// The agent's share of the external demand for a commodity does not include the demand from its
+/// own assets, but the agent must meet that in full. Own demand may be negative where the agent's
+/// own production exceeds its consumption, so the result is limited to be non-negative.
 fn add_own_demand(
     market_demand: &mut DemandMap,
     own_demand: &AllDemandMap,
@@ -408,7 +408,7 @@ fn add_own_demand(
             ts_selection.clone(),
         );
         if let Some(own) = own_demand.get(&key) {
-            *demand += *own;
+            *demand = (*demand + *own).max(Flow(0.0));
         }
     }
 }

@@ -31,8 +31,8 @@ use output::write_debug_info;
 /// for.
 ///
 /// The agent's markets are solved in turn. In each market, the agent meets its share of the
-/// external demand, plus all of the demand arising from the inputs of assets it selected for the
-/// markets before.
+/// external demand plus its own net demand, which is updated with the inputs of the assets
+/// selected for each market in turn.
 ///
 /// # Arguments
 ///
@@ -40,7 +40,8 @@ use output::write_debug_info;
 /// * `agent` - The agent selecting assets
 /// * `region_id` - The region
 /// * `year` - Current milestone year
-/// * `demand` - Net demand profiles available to all markets
+/// * `demand` - External demand profiles, of which the agent meets its portion
+/// * `own_demand` - Net demand from the agent's own assets, which the agent meets in full
 /// * `assets` - Assets available to agents
 /// * `prices` - Commodity prices from the previous ironing-out iteration or seed dispatch
 /// * `excluded_processes` - Processes which must not be selected
@@ -56,12 +57,13 @@ pub fn run_agent(
     region_id: &RegionID,
     year: u32,
     demand: &AllDemandMap,
+    own_demand: &AllDemandMap,
     assets: &[AssetRef],
     prices: &Prices,
     excluded_processes: &IndexSet<ProcessID>,
     mut debug_writer: Option<&mut DebugDataWriter>,
 ) -> Result<Selection> {
-    let mut own_demand = AllDemandMap::new();
+    let mut own_demand = own_demand.clone();
     let mut agent_selection = Selection::default();
     for (commodity_id, commodity_portion) in get_agent_markets(model, agent, region_id, year) {
         debug!(
