@@ -49,6 +49,15 @@ pub struct Agent {
 }
 
 impl Agent {
+    /// Whether the agent has a demand share for the commodity in the given year.
+    ///
+    /// Such an agent is responsible for meeting all of the demand for the commodity which arises
+    /// from its own assets, in addition to its share of the external demand.
+    pub fn is_responsible_for(&self, commodity_id: &CommodityID, year: u32) -> bool {
+        self.commodity_portions
+            .contains_key(&(commodity_id.clone(), year))
+    }
+
     /// Get all the processes in this agent's search space which produce the commodity in the given
     /// region and year.
     ///

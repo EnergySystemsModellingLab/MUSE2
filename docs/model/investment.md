@@ -65,9 +65,11 @@ pass.
 ## Agent Shares
 
 Each commodity market may be served by multiple agents, each responsible for a defined share
-(or *portion*) of the total demand. An agent's portion determines:
+(or *portion*) of the external demand.
 
-- The fraction of the total demand that the agent is responsible for meeting.
+The external demand for a commodity is the demand which does not arise from the assets of agents
+responsible for that commodity. Any agent with a portion for a commodity, even a small one, is also
+responsible for meeting all of the demand for that commodity which arises from its own assets.
 
 Agent portions for each commodity and milestone year are defined in the agent input files. Each
 responsible agent selects assets for its own share of demand, using the algorithm for its
