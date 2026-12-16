@@ -10,8 +10,9 @@ use crate::output::DebugDataWriter;
 use crate::process::{Process, ProcessID};
 use crate::region::RegionID;
 use crate::simulation::agent::{
-    AllDemandMap, AssetOptions, DemandMap, Selection, add_own_demand, get_agent_markets,
-    get_demand_portion_for_market, get_market_asset_options, update_demand_with_inputs,
+    AllDemandMap, AllFlowMap, AssetOptions, DemandMap, Selection, add_own_demand,
+    get_agent_markets, get_demand_portion_for_market, get_market_asset_options,
+    subtract_retained_flows, update_demand_with_inputs,
 };
 use crate::simulation::prices::Prices;
 use crate::units::Capacity;
@@ -32,7 +33,8 @@ use output::write_debug_info;
 ///
 /// The agent's markets are solved in turn. In each market, the agent meets its share of the
 /// external demand, plus all of the demand arising from the inputs of assets it selected for the
-/// markets before.
+/// markets before, adjusted by the net flows of any of its assets retained from the first pass of
+/// the circularity algorithm.
 ///
 /// # Arguments
 ///
@@ -40,7 +42,9 @@ use output::write_debug_info;
 /// * `agent` - The agent selecting assets
 /// * `region_id` - The region
 /// * `year` - Current milestone year
-/// * `demand` - Net demand profiles available to all markets
+/// * `demand` - External demand profiles, of which the agent meets its portion
+/// * `retained_flows` - Net flows of the agent's assets retained from the first pass of the
+///   circularity algorithm, which the agent's demand is adjusted by
 /// * `assets` - Assets available to agents
 /// * `prices` - Commodity prices from the previous ironing-out iteration or seed dispatch
 /// * `excluded_processes` - Processes which must not be selected
@@ -56,6 +60,7 @@ pub fn run_agent(
     region_id: &RegionID,
     year: u32,
     demand: &AllDemandMap,
+    retained_flows: &AllFlowMap,
     assets: &[AssetRef],
     prices: &Prices,
     excluded_processes: &IndexSet<ProcessID>,
@@ -77,6 +82,7 @@ pub fn run_agent(
             commodity_portion,
         );
         add_own_demand(&mut market_demand, &own_demand, commodity, region_id);
+        subtract_retained_flows(&mut market_demand, retained_flows, commodity, region_id);
         let options = get_market_asset_options(
             model,
             agent,
