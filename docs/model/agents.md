@@ -444,7 +444,8 @@ where:
 
 - \\( \mathrm{AFC}\_a \\) is the [annualised fixed cost][annualised-fixed-cost] of option
   \\( a \\), so the capacity of candidate assets incurs capital and fixed O&M costs, while that
-  of existing assets incurs only fixed O&M costs;
+  of existing assets incurs only fixed O&M costs. A negligible cost per unit of capacity is also
+  added, so that capacity which is not needed is never selected even if it would otherwise be free;
 - \\( \mathrm{OperatingCost}\_{a,t} \\) is the variable operating cost plus levies and flow
   costs, per unit of activity; and
 - \\( \mathrm{InputCost}\_{a,t} \\) is the cost of the option's input commodities per unit of

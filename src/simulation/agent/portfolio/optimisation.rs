@@ -23,6 +23,12 @@ use crate::simulation::agent::costs::annual_fixed_cost;
 /// Tolerance when converting a capacity limit to a whole number of tranches
 const TRANCHE_LIMIT_TOLERANCE: f64 = 1e-6;
 
+/// Negligible cost per unit of capacity added to every capacity variable.
+///
+/// Without this, capacity with no fixed costs (e.g. that of existing assets with no fixed O&M
+/// costs) is free, so the optimiser may retain arbitrary amounts of it even when it is not used.
+const CAPACITY_EPSILON_COST: f64 = 1e-6;
+
 /// Map containing optimisation results and coefficients
 pub struct ResultsMap {
     /// Capacities
@@ -67,7 +73,7 @@ fn add_capacity_vars(
     assert!(problem.num_cols() > 0); // must come after activity variables
     let mut vars = IndexMap::new();
     for asset in assets {
-        let cost = annual_fixed_cost(asset).value();
+        let cost = annual_fixed_cost(asset).value() + CAPACITY_EPSILON_COST;
         let capacity_var = match asset.capacity() {
             AssetCapacity::Discrete {
                 num_tranches,
