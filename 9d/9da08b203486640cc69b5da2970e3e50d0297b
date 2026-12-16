@@ -1,0 +1,40 @@
+src/simulation/agent/portfolio/optimisation.rs
+  s_f31408a6f44a43::t_41eb7f50f0e8c5 3,9,26-31,76,127,134,142,155,172,180,182-183,188,195,197-203,211
+docs/model/agents.md
+  s_f31408a6f44a43::t_c0655c5dfc6858 473-474
+  s_f31408a6f44a43::t_fa2bff9317f443 392-399,405-408,471-472,477,480-483
+schemas/input/agents.yaml
+  s_f31408a6f44a43::t_41eb7f50f0e8c5 20-21
+src/simulation/agent/portfolio/constraints.rs
+  s_f31408a6f44a43::t_41eb7f50f0e8c5 3,80-83,87,91-113,115-118
+src/simulation/prices.rs
+  s_f31408a6f44a43::t_41eb7f50f0e8c5 420-434
+src/simulation/agent/portfolio.rs
+  s_f31408a6f44a43::t_2c8516549f0d61 7,14,19-20,64,66-67,78,87-88,91-105,108,110-111,118,122,129,133,146,152-156,165,174,179-180,187,276-277,281,314
+  s_f31408a6f44a43::t_068ee469b9bbc3 33-35,77
+src/simulation/agent.rs
+  s_f31408a6f44a43::t_77493eba50091f 148-157,357,359-361,363
+docs/release_notes/upcoming.md
+  s_f31408a6f44a43::t_fa2bff9317f443 10-11
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9d9da08b203486640cc69b5da2970e3e50d0297b",
+  "prompts": {},
+  "humans": {
+    "h_e76403a1cd4bf1": {
+      "author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    }
+  },
+  "sessions": {
+    "s_f31408a6f44a43": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f9cd546c-0934-428c-b6f8-9729fe041e2c",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    }
+  }
+}
