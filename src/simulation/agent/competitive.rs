@@ -36,7 +36,7 @@ use metrics::{
 use output::write_debug_info;
 use rayon::prelude::*;
 use std::collections::HashMap;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 /// Run the competitive algorithm for an agent in a region, for all the markets it is responsible
 /// for.
@@ -73,7 +73,7 @@ pub fn run_agent(
     assets: &[AssetRef],
     prices: &Prices,
     excluded_processes: &IndexSet<ProcessID>,
-    mut debug_writer: Option<&mut DebugDataWriter>,
+    debug_writer: Option<&Mutex<DebugDataWriter>>,
 ) -> Result<Selection> {
     let mut agent_selection = Selection::default();
     for (commodity_id, commodity_portion) in get_agent_markets(agent, year) {
@@ -109,7 +109,7 @@ pub fn run_agent(
             &options,
             prices,
             year,
-            debug_writer.as_deref_mut(),
+            debug_writer,
         )?;
         agent_selection.extend(selection);
     }
@@ -149,7 +149,7 @@ pub fn run_market(
     options: &AssetOptions,
     prices: &Prices,
     year: u32,
-    mut debug_writer: Option<&mut DebugDataWriter>,
+    debug_writer: Option<&Mutex<DebugDataWriter>>,
 ) -> Result<Selection> {
     // Existing and candidate assets from which to choose
     let mut opt_assets = chain(
@@ -250,9 +250,9 @@ pub fn run_market(
             .collect();
 
         // Save appraisal results
-        if let Some(writer) = debug_writer.as_deref_mut() {
+        if let Some(writer) = debug_writer {
             write_debug_info(
-                writer,
+                &mut writer.lock().unwrap(),
                 year,
                 &format!("{} {} round {}", commodity.id, agent.id, round),
                 &outputs,

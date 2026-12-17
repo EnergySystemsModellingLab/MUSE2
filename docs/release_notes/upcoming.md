@@ -17,6 +17,9 @@
 - A negligible cost per unit of capacity is added in the `portfolio` agent optimisation, so that
   agents don't retain capacity they don't need when it has no fixed costs. It can be configured with
   `capacity_epsilon_cost` in `model.toml` (default: 1e-6)
+- Independent agents are now run in parallel during investment, which should make models with many
+  agents or regions faster to run. Rows in debug output files may be written in a different order
+  between runs as a result ([#1616])
 
 ## Breaking changes
 
@@ -52,4 +55,5 @@
 [#1557]: https://github.com/EnergySystemsModellingLab/MUSE2/pull/1557
 [#1574]: https://github.com/EnergySystemsModellingLab/MUSE2/pull/1574
 [#1603]: https://github.com/EnergySystemsModellingLab/MUSE2/pull/1603
+[#1616]: https://github.com/EnergySystemsModellingLab/MUSE2/issues/1616
 [#1619]: https://github.com/EnergySystemsModellingLab/MUSE2/issues/1619

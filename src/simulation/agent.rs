@@ -13,7 +13,7 @@ use crate::units::{Capacity, Dimensionless, Flow};
 use anyhow::Result;
 use indexmap::{IndexMap, IndexSet};
 use std::collections::HashMap;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 pub mod competitive;
 pub mod population;
@@ -192,7 +192,7 @@ pub fn run_agent(
     assets: &[AssetRef],
     prices: &Prices,
     excluded_processes: &IndexSet<ProcessID>,
-    debug_writer: Option<&mut DebugDataWriter>,
+    debug_writer: Option<&Mutex<DebugDataWriter>>,
 ) -> Result<Selection> {
     let run_agent = match agent.agent_type {
         AgentType::Competitive => competitive::run_agent,

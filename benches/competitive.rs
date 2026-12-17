@@ -222,7 +222,7 @@ fn criterion_benchmark(c: &mut Criterion) {
                     b.iter_batched(
                         || demand.clone(),
                         |demand| {
-                            let mut run = || {
+                            let run = || {
                                 run_market(
                                     black_box(&model),
                                     black_box(&agent),
@@ -232,7 +232,7 @@ fn criterion_benchmark(c: &mut Criterion) {
                                     black_box(&options),
                                     black_box(&prices),
                                     black_box(YEAR),
-                                    writer.debug_writer(),
+                                    writer.shared_debug_writer(),
                                 )
                                 .expect("run_market failed")
                             };
