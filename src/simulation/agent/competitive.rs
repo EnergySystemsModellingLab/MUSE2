@@ -18,7 +18,8 @@ use crate::region::RegionID;
 use crate::simulation::ActivityMap;
 use crate::simulation::agent::{
     AllDemandMap, AssetOptions, DemandMap, Selection, add_own_demand, get_agent_markets,
-    get_demand_portion_for_market, get_market_asset_options, update_demand_with_inputs,
+    get_demand_portion_for_market, get_market_asset_options, ignore_surplus,
+    update_demand_with_inputs,
 };
 use crate::simulation::prices::Prices;
 use crate::time_slice::TimeSliceSelection;
@@ -89,6 +90,7 @@ pub fn run_agent(
             commodity_portion,
         );
         add_own_demand(&mut market_demand, &own_demand, commodity, region_id);
+        ignore_surplus(&mut market_demand);
         let options = get_market_asset_options(
             model,
             agent,

@@ -395,7 +395,8 @@ pub fn update_demand_with_external_inputs(
 ///
 /// The agent's share of the external demand for a commodity does not include the demand from its
 /// own assets, but the agent must meet that in full. Own demand may be negative where the agent's
-/// own production exceeds its consumption, so the result is limited to be non-negative.
+/// own production exceeds its consumption, in which case the result may also be negative,
+/// representing a surplus.
 fn add_own_demand(
     market_demand: &mut DemandMap,
     own_demand: &AllDemandMap,
@@ -409,8 +410,17 @@ fn add_own_demand(
             ts_selection.clone(),
         );
         if let Some(own) = own_demand.get(&key) {
-            *demand = (*demand + *own).max(Flow(0.0));
+            *demand += *own;
         }
+    }
+}
+
+/// Set any negative demand (i.e. a surplus) in a market to zero.
+///
+/// This is for agents which solve their markets in turn, which cannot make use of a surplus.
+fn ignore_surplus(market_demand: &mut DemandMap) {
+    for demand in market_demand.values_mut() {
+        *demand = demand.max(Flow(0.0));
     }
 }
 
