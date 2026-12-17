@@ -32,13 +32,13 @@ activity-derived flow propagation, mothballing, etc.) is the same for all agent 
 The `agent_type` column of [`agents.csv`][agents-csv] selects competitive agents (`competitive`),
 portfolio agents (`portfolio`), or population agents (`population`).
 
-Competitive and population agents select assets for each of their markets separately. They
-therefore cannot own processes which link their markets: each process that such an agent could own
-(the processes of its existing assets and those in its search space) may have flows of at most one
-commodity which the agent is responsible for. For example, a competitive agent responsible for both
-gas and electricity cannot own a gas-fired generator. The model fails to load if this is not the
-case. Portfolio agents are not restricted in this way, as they solve their markets in turn, solving
-markets which consume a commodity before the market which supplies it.
+Competitive and population agents select assets for each of their markets separately, and only
+account for the primary outputs of their assets. They therefore cannot own processes which link
+their markets: each process that such an agent could own (the processes of its existing assets and
+those in its search space) may have flows of at most one commodity which the agent is responsible
+for. For example, a competitive agent responsible for both gas and electricity cannot own a
+gas-fired generator. The model fails to load if this is not the case. Portfolio agents optimise all
+of their markets together, so are not restricted in this way.
 
 ## Competitive agents
 
@@ -397,20 +397,23 @@ available options.
 
 ## Portfolio agents
 
-Portfolio agents select all of their assets for a market at once, by solving a single optimisation.
-This chooses the capacity and activity of every option together, so as to meet the agent's share of
-demand at the lowest total cost. The optimisation is a linear program (LP), unless any option has
-discrete capacity (made up of [tranches][asset-capacities]), in which case it is a mixed-integer
-linear program (MILP), which can take longer to solve.
+Portfolio agents select all of their assets for all of their markets in a region at once, by solving
+a single optimisation. This chooses the capacity and activity of every option together, so as to
+meet demand at the lowest total cost. The demand to be met is the agent's share of the external
+demand for each of its commodities, plus all of the demand for those commodities from the
+agent's own assets (for example, the gas consumed by the agent's own gas-fired generators). The
+optimisation is a linear program (LP), unless any option has discrete capacity (made up of
+[tranches][asset-capacities]), in which case it is a mixed-integer linear program (MILP), which can
+take longer to solve.
 
 ### Options
 
 The options considered are the agent's [investment options][investment-options]:
 
-- each of the agent's existing assets in the region which have the commodity as their primary
-  output, including any mothballed capacity; and
-- one candidate asset for each process in the agent's search space for the commodity, region and
-  milestone year.
+- each of the agent's existing assets in the region which have one of the agent's commodities as
+  their primary output, including any mothballed capacity; and
+- one candidate asset for each process in the agent's search space for those commodities, region
+  and milestone year.
 
 ### Decision variables
 
@@ -473,16 +476,20 @@ where:
     L\_{a,s} \cdot K_a \le \sum\_{t \in s} A\_{a,t} \le U\_{a,s} \cdot K_a
   \\]
 
-- **Demand**: for each time-slice selection \\( s \\) at the commodity's time-slice level, the
-  total production of the commodity \\( c \\) by all options must equal the agent's
-  share of demand:
+- **Demand**: for each of the agent's commodities \\( c \\) and each time-slice selection
+  \\( s \\) at the commodity's time-slice level, the net production of the commodity by all
+  options must be at least the agent's share of the external demand, plus the agent's own net
+  demand from any of its assets which have already been selected (see [Agent Shares][agent-shares]):
 
   \\[
-    \sum_a \sum\_{t \in s} f\_{a,c} \cdot A\_{a,t} = \mathrm{Demand}\_{c,s}
+    \sum_a \sum\_{t \in s} f\_{a,c} \cdot A\_{a,t} \ge \mathrm{Demand}\_{c,s}
   \\]
 
-  where \\( f\_{a,c} \\) is the flow coefficient of the commodity for option \\( a \\). Minimum
-  activity limits can make the optimisation infeasible if demand cannot be met exactly.
+  where \\( f\_{a,c} \\) is the flow coefficient of the commodity for option \\( a \\), which is
+  negative for inputs and positive for outputs (including secondary outputs). The agent's own
+  consumption of a commodity therefore adds to the production required, so is always met in full,
+  regardless of the agent's share. Production may exceed demand, for example where a commodity is
+  a secondary output of an option needed to meet the demand for another commodity.
 
 - **Total capacity limits**: for each process \\( p \\) with a
   [total capacity limit][investment-constraints], the summed capacity of all options for that

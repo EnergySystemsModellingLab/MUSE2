@@ -4,21 +4,20 @@
 //! existing and candidate assets at once so as to meet demand at least cost.
 use crate::agent::Agent;
 use crate::asset::{Asset, AssetCapacity, AssetRef};
-use crate::commodity::Commodity;
+use crate::commodity::CommodityID;
 use crate::model::Model;
 use crate::output::DebugDataWriter;
 use crate::process::{Process, ProcessID};
 use crate::region::RegionID;
 use crate::simulation::agent::{
-    AllDemandMap, AllFlowMap, AssetOptions, DemandMap, Selection, add_own_demand,
-    get_agent_markets, get_demand_portion_for_market, get_market_asset_options,
-    subtract_retained_flows, update_demand_with_inputs,
+    AllDemandMap, AllFlowMap, AssetOptions, DemandMap, Selection, get_agent_markets,
+    get_demand_portion_for_market, get_market_asset_options, subtract_retained_flows,
 };
 use crate::simulation::prices::Prices;
 use crate::units::Capacity;
 use anyhow::{Context, Result, ensure};
-use indexmap::IndexSet;
-use itertools::chain;
+use indexmap::{IndexMap, IndexSet};
+use itertools::{Itertools, chain};
 use log::debug;
 use std::sync::Arc;
 
@@ -31,10 +30,10 @@ use output::write_debug_info;
 /// Run the portfolio algorithm for an agent in a region, for all the markets it is responsible
 /// for.
 ///
-/// The agent's markets are solved in turn. In each market, the agent meets its share of the
-/// external demand, plus all of the demand arising from the inputs of assets it selected for the
-/// markets before, adjusted by the net flows of any of its assets retained from the first pass of
-/// the circularity algorithm.
+/// The agent's markets are all solved in a single optimisation. In each market, the agent meets its
+/// share of the external demand, adjusted by the net flows of any of its assets retained from the
+/// first pass of the circularity algorithm, along with all demand arising from the inputs of the
+/// assets selected in the optimisation.
 ///
 /// # Arguments
 ///
@@ -64,15 +63,11 @@ pub fn run_agent(
     assets: &[AssetRef],
     prices: &Prices,
     excluded_processes: &IndexSet<ProcessID>,
-    mut debug_writer: Option<&mut DebugDataWriter>,
+    debug_writer: Option<&mut DebugDataWriter>,
 ) -> Result<Selection> {
-    let mut own_demand = AllDemandMap::new();
-    let mut agent_selection = Selection::default();
-    for (commodity_id, commodity_portion) in get_agent_markets(model, agent, region_id, year) {
-        debug!(
-            "Running agent '{}' in market '{commodity_id}|{region_id}'",
-            agent.id
-        );
+    let mut markets = IndexMap::new();
+    let mut options = AssetOptions::default();
+    for (commodity_id, commodity_portion) in get_agent_markets(agent, year) {
         let commodity = &model.commodities[&commodity_id];
         let mut market_demand = get_demand_portion_for_market(
             &model.time_slice_info,
@@ -81,9 +76,8 @@ pub fn run_agent(
             region_id,
             commodity_portion,
         );
-        add_own_demand(&mut market_demand, &own_demand, commodity, region_id);
         subtract_retained_flows(&mut market_demand, retained_flows, commodity, region_id);
-        let options = get_market_asset_options(
+        let market_options = get_market_asset_options(
             model,
             agent,
             commodity,
@@ -92,53 +86,53 @@ pub fn run_agent(
             assets,
             excluded_processes,
         );
-        let selection = run_market(
-            model,
-            agent,
-            commodity,
-            region_id,
-            &market_demand,
-            &options,
-            prices,
-            year,
-            debug_writer.as_deref_mut(),
-        )?;
-        update_demand_with_inputs(&mut own_demand, &selection.flow_map(), &selection.assets);
-        agent_selection.extend(selection);
+        markets.insert(commodity_id, market_demand);
+        options.extend(market_options);
     }
 
-    Ok(agent_selection)
+    debug!(
+        "Running agent '{}' in region '{region_id}' for markets: {}",
+        agent.id,
+        markets.keys().join(", ")
+    );
+    run_markets(
+        model,
+        agent,
+        region_id,
+        &markets,
+        &options,
+        prices,
+        year,
+        debug_writer,
+    )
 }
 
-/// Run the portfolio algorithm for an agent to meet its share of demand for a commodity in a
-/// region.
+/// Run the portfolio algorithm for an agent to meet demand in all of its markets in a region.
 ///
-/// Existing assets of the agent which produce the commodity and one candidate for each available
-/// process are considered together in a single optimisation.
+/// Existing assets of the agent which produce the commodities of its markets and one candidate for
+/// each available process are considered together in a single optimisation.
 ///
 /// # Arguments
 ///
 /// * `model` - The model
 /// * `agent` - The agent selecting assets
-/// * `commodity` - The commodity for which demand must be met
 /// * `region_id` - The region
-/// * `demand` - The agent's share of demand for the commodity in the region
+/// * `markets` - The demand to be met in each of the agent's markets
 /// * `options` - Existing assets, processes and capacity limits available to the agent
 /// * `prices` - Commodity prices from the previous ironing-out iteration or seed dispatch
 /// * `year` - Current milestone year
-/// * `debug_writer` - Optional debug writer
+/// * `writer` - Optional debug writer
 ///
 /// # Returns
 ///
 /// The assets selected (including retained commissioned assets) along with their activities from
 /// the optimisation, or an error. An error is also returned if demand cannot be met.
 #[allow(clippy::too_many_arguments)]
-fn run_market(
+fn run_markets(
     model: &Model,
     agent: &Agent,
-    commodity: &Commodity,
     region_id: &RegionID,
-    demand: &DemandMap,
+    markets: &IndexMap<CommodityID, DemandMap>,
     options: &AssetOptions,
     prices: &Prices,
     year: u32,
@@ -151,15 +145,17 @@ fn run_market(
     .collect::<Vec<_>>();
 
     let agent_id = &agent.id;
-    let commodity_id = &commodity.id;
+    let commodity_ids = markets.keys().join(", ");
 
     // With no assets there is nothing to optimise (the LP would be empty)
     if assets.is_empty() {
         let tolerance = model.parameters.remaining_demand_absolute_tolerance;
         ensure!(
-            demand.values().all(|flow| *flow <= tolerance),
-            "Agent '{agent_id}' cannot meet its demand for commodity '{commodity_id}' in region \
-            '{region_id}' in year {year} with its existing assets"
+            markets
+                .values()
+                .all(|demand| demand.values().all(|flow| *flow <= tolerance)),
+            "Agent '{agent_id}' cannot meet its demand for commodities '{commodity_ids}' in \
+            region '{region_id}' in year {year} with its existing assets"
         );
         return Ok(Selection::default());
     }
@@ -168,35 +164,29 @@ fn run_market(
     let results = perform_optimisation(
         model,
         &assets,
-        commodity,
+        markets,
         prices,
         year,
         &options.addition_limits,
         &options.total_limits,
-        demand,
     )
     .with_context(|| {
         if options.processes.is_empty() {
             format!(
-                "Agent '{agent_id}' cannot meet its demand for commodity '{commodity_id}' in \
+                "Agent '{agent_id}' cannot meet its demand for commodities '{commodity_ids}' in \
                 region '{region_id}' in year {year} with its existing assets"
             )
         } else {
             format!(
-                "Portfolio optimisation failed for agent '{agent_id}', commodity \
-                '{commodity_id}', region '{region_id}' in year {year}"
+                "Portfolio optimisation failed for agent '{agent_id}', commodities \
+                '{commodity_ids}', region '{region_id}' in year {year}"
             )
         }
     })?;
 
     // Write optimisation results
     if let Some(writer) = writer {
-        write_debug_info(
-            writer,
-            year,
-            &format!("{commodity_id} {region_id} {agent_id}"),
-            &results,
-        )?;
+        write_debug_info(writer, year, &format!("{region_id} {agent_id}"), &results)?;
     }
 
     // Assemble assets from optimisation result
@@ -249,7 +239,6 @@ mod tests {
     use super::*;
     use crate::agent::AgentID;
     use crate::asset::AssetPool;
-    use crate::commodity::CommodityID;
     use crate::fixture::build_patched_simple_tempdir;
     use crate::input::load_model;
     use crate::output::DataWriter;
@@ -286,12 +275,12 @@ mod tests {
 
         let dir = tempdir().unwrap();
         let mut writer = DataWriter::create(dir.path(), dir.path(), false).unwrap();
-        let result = run_market(
+        let markets = IndexMap::from([(commodity.id.clone(), demand)]);
+        let result = run_markets(
             &model,
             agent,
-            commodity,
             &region_id,
-            &demand,
+            &markets,
             &options,
             &Prices::default(),
             year,
@@ -324,7 +313,7 @@ mod tests {
         let error = result.err().unwrap();
         assert_eq!(
             error.to_string(),
-            "Agent 'A0_RES' cannot meet its demand for commodity 'RSHEAT' in region 'GBR' in \
+            "Agent 'A0_RES' cannot meet its demand for commodities 'RSHEAT' in region 'GBR' in \
             year 2020 with its existing assets"
         );
         assert!(error.chain().count() > 1);
