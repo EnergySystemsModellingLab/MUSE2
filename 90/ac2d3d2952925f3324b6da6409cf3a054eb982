@@ -1,0 +1,33 @@
+src/graph/agents.rs
+  s_f31408a6f44a43::t_62ea6ead828820 670-714
+  s_f31408a6f44a43::t_209bb37008450d 253,261,265-266,635,768
+  h_e76403a1cd4bf1 175,254-255
+  s_f31408a6f44a43::t_c96edcf058596a 2,8,136-139,145,167-174,176-181,249
+src/input.rs
+  s_f31408a6f44a43::t_209bb37008450d 312,369
+docs/model/agents.md
+  s_f31408a6f44a43::t_88bcda5a5016c5 35-42
+docs/release_notes/upcoming.md
+  s_f31408a6f44a43::t_88bcda5a5016c5 41-44
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "90ac2d3d2952925f3324b6da6409cf3a054eb982",
+  "prompts": {},
+  "humans": {
+    "h_e76403a1cd4bf1": {
+      "author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    }
+  },
+  "sessions": {
+    "s_f31408a6f44a43": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f9cd546c-0934-428c-b6f8-9729fe041e2c",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    }
+  }
+}
