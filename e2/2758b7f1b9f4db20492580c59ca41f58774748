@@ -1,0 +1,31 @@
+schemas/input/model.yaml
+  s_f31408a6f44a43::t_a6164e0053c5c2 33-40
+  s_f31408a6f44a43::t_e3552d2da90663 32
+docs/model/agents.md
+  s_f31408a6f44a43::t_a6164e0053c5c2 455-457
+src/model/parameters.rs
+  s_f31408a6f44a43::t_2532f67dc4c937 12-14,79-86,124,329
+  s_f31408a6f44a43::t_86a8f2937c1f7c 330
+docs/release_notes/upcoming.md
+  s_f31408a6f44a43::t_d32c1f27a48b2c 17-19
+src/simulation/agent/portfolio/optimisation.rs
+  s_f31408a6f44a43::t_a6164e0053c5c2 11,56-57
+  s_f31408a6f44a43::t_2532f67dc4c937 67,72,200-205
+  s_f31408a6f44a43::t_d3e135ec1bae0a 206
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e22758b7f1b9f4db20492580c59ca41f58774748",
+  "prompts": {},
+  "sessions": {
+    "s_f31408a6f44a43": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f9cd546c-0934-428c-b6f8-9729fe041e2c",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    }
+  }
+}
