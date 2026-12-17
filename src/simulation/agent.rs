@@ -200,8 +200,8 @@ pub fn run_agent(
 /// Get the markets an agent is responsible for in a region and year, along with the agent's
 /// portion of each commodity.
 ///
-/// The markets are returned in their order in the market order, so that an agent
-/// which owns both sides of a flow solves the consuming market first. Markets which are not in the
+/// The markets are returned in their order in the market order, so that a portfolio agent which
+/// owns both sides of a flow solves the consuming market first. Markets which are not in the
 /// market order are skipped.
 pub fn get_agent_markets(
     model: &Model,

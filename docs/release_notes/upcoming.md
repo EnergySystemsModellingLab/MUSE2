@@ -35,6 +35,10 @@
   is raised if existing assets cannot meet base-year demand. Base-year results may therefore differ
   from previous versions. A warning is now logged for any existing capacity that is mothballed in
   the base year
+- Competitive and population agents can no longer own processes which link their markets, i.e.
+  processes with flows of more than one commodity which the agent is responsible for (such as a
+  process consuming one of the agent's commodities to produce another). Use a portfolio agent for
+  such processes instead.
 
 ## Bug fixes
 
