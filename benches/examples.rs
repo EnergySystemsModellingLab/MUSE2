@@ -16,6 +16,7 @@ fn criterion_benchmark(c: &mut Criterion) {
         overwrite: true,
         debug_model: false,
         no_copy_input_files: false,
+        threads: None,
     };
     let mut group = c.benchmark_group("example_run");
     group

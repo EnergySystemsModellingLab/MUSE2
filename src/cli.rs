@@ -11,6 +11,7 @@ use crate::timeit::{
 use ::log::{info, warn};
 use anyhow::{Context, Result, ensure};
 use clap::{Args, CommandFactory, Parser, Subcommand};
+use rayon::ThreadPoolBuilder;
 use std::path::{self, Path, PathBuf};
 use std::time::Instant;
 
@@ -54,6 +55,9 @@ pub struct RunOpts {
     /// Whether to skip copying input files to the output folder
     #[arg(long)]
     pub no_copy_input_files: bool,
+    /// The number of threads to use (0 to use all available cores)
+    #[arg(long)]
+    pub threads: Option<usize>,
 }
 
 /// Options for the `graph` command
@@ -155,6 +159,9 @@ pub fn handle_run_command(model_path: &Path, opts: &RunOpts, logger: SetLogger) 
     if opts.no_copy_input_files {
         settings.copy_input_files = false;
     }
+    if let Some(threads) = opts.threads {
+        settings.threads = threads;
+    }
 
     // Get path to output folder
     let pathbuf: PathBuf;
@@ -208,8 +215,14 @@ pub fn handle_run_command(model_path: &Path, opts: &RunOpts, logger: SetLogger) 
         warn!("Output folder will be overwritten");
     }
 
-    // Run the simulation
-    crate::simulation::run(&model, output_path, settings.debug_model)?;
+    // Run the simulation in a thread pool of the requested size. We use a dedicated pool rather
+    // than configuring Rayon's global one, which can only be done once per process.
+    let pool = ThreadPoolBuilder::new()
+        .num_threads(settings.threads)
+        .build()
+        .context("Failed to create thread pool.")?;
+    info!("Using {} thread(s)", pool.current_num_threads());
+    pool.install(|| crate::simulation::run(&model, output_path, settings.debug_model))?;
     info!("Simulation complete!");
 
     info!(
