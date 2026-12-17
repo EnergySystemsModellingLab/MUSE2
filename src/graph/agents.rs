@@ -252,7 +252,7 @@ fn create_agent_graph_for_year(
 /// Builds agent graphs for each year, covering all agents and regions.
 ///
 /// An error is returned if an agent could own a process which covers multiple commodities that it
-/// owns (see [`create_agent_graph_for_year`]).
+/// owns, unless it is a portfolio agent.
 pub fn build_agent_graphs_for_model(
     processes: &ProcessMap,
     agents: &AgentMap,
