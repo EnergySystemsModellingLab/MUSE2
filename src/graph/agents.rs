@@ -1,11 +1,11 @@
 //! Module for creating and analysing agent-to-agent commodity flow graphs
-use crate::agent::{Agent, AgentID, AgentMap};
+use crate::agent::{Agent, AgentID, AgentMap, AgentType};
 use crate::asset::UserAsset;
 use crate::commodity::CommodityID;
 use crate::graph::ordering::{compute_layers, feedback_edges, order_scc_nodes};
 use crate::process::{FlowDirection, ProcessID, ProcessMap};
 use crate::region::RegionID;
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, ensure};
 use indexmap::{IndexMap, IndexSet};
 use itertools::{Itertools, iproduct};
 use petgraph::algo::{condensation, toposort};
@@ -133,12 +133,16 @@ fn get_ownable_process_ids<'a>(
 /// for processes operating in the year. Processes with no agent-supplied inputs (e.g. only OTH
 /// flows) use the `Source` node, and those with no outputs the owning agent has a share of use the
 /// `Sink` node.
+///
+/// An error is returned if an agent other than a portfolio agent could own a process with flows of
+/// more than one commodity it has a share of. Such agents solve each of their markets separately,
+/// so cannot own processes which link them.
 fn create_agent_graph_for_year(
     processes: &ProcessMap,
     agents: &AgentMap,
     user_assets: &[UserAsset],
     year: u32,
-) -> AgentGraph {
+) -> Result<AgentGraph> {
     let mut graph = Graph::new();
     let mut node_index = HashMap::new();
 
@@ -159,6 +163,21 @@ fn create_agent_graph_for_year(
                     .values()
                     .filter(|flow| flow.direction() != FlowDirection::Zero)
                     .partition(|flow| flow.direction() == FlowDirection::Input);
+
+                let num_owned_flows = input_flows
+                    .iter()
+                    .chain(&output_flows)
+                    .filter(|flow| agent.is_responsible_for(&flow.commodity.id, year))
+                    .count();
+                ensure!(
+                    agent.agent_type == AgentType::Portfolio || num_owned_flows <= 1,
+                    "Agent '{agent_id}' cannot own process '{process_id}' in region \
+                     '{region_id}' in year {year}, as it has flows that cover more than one commodity \
+                     the agent is responsible for. Only portfolio agents can own processes which \
+                     link their markets.",
+                    agent_id = agent.id,
+                    process_id = process.id,
+                );
 
                 // Commodities enter a common regional market, so any agent with a share can
                 // supply this process's input. The exception is an input which the owning agent
@@ -227,21 +246,24 @@ fn create_agent_graph_for_year(
         }
     }
 
-    graph
+    Ok(graph)
 }
 
 /// Builds agent graphs for each year, covering all agents and regions.
+///
+/// An error is returned if an agent could own a process which covers multiple commodities that it
+/// owns (see [`create_agent_graph_for_year`]).
 pub fn build_agent_graphs_for_model(
     processes: &ProcessMap,
     agents: &AgentMap,
     user_assets: &[UserAsset],
     years: &[u32],
-) -> IndexMap<u32, AgentGraph> {
+) -> Result<IndexMap<u32, AgentGraph>> {
     years
         .iter()
         .map(|&year| {
-            let graph = create_agent_graph_for_year(processes, agents, user_assets, year);
-            (year, graph)
+            let graph = create_agent_graph_for_year(processes, agents, user_assets, year)?;
+            Ok((year, graph))
         })
         .collect()
 }
@@ -610,7 +632,7 @@ mod tests {
             .insert((secondary_commodity.id.clone(), year), Dimensionless(0.5));
         agents.insert(other_shareholder_id.clone(), other_shareholder);
 
-        let graphs = build_agent_graphs_for_model(&processes, &agents, &[], &[year]);
+        let graphs = build_agent_graphs_for_model(&processes, &agents, &[], &[year]).unwrap();
         let graph = &graphs[&year];
 
         assert_eq!(graph.node_count(), 2);
@@ -643,6 +665,51 @@ mod tests {
             owner_node,
             &AgentGraphEdge::Secondary("producer".into(), region_id, process_agent_id),
         ));
+    }
+
+    #[rstest]
+    #[case::competitive_input(AgentType::Competitive, -1.0, false)]
+    #[case::population_secondary_output(AgentType::Population, 1.0, false)]
+    #[case::portfolio(AgentType::Portfolio, -1.0, true)]
+    fn graph_only_portfolio_agents_link_markets(
+        #[case] agent_type: AgentType,
+        #[case] coeff: f64,
+        #[case] expected_ok: bool,
+    ) {
+        // A process producing commodity A with a flow of commodity B, both of which the agent has a
+        // share of
+        let region_id: RegionID = "GBR".into();
+        let commodity_a = commodity("A");
+        let commodity_b = commodity("B");
+        let year = 2020;
+        let process = process_with_flows(
+            "process",
+            &region_id,
+            year,
+            indexmap! {
+                commodity_a.id.clone() => process_flow(commodity_a.clone(), 1.0),
+                commodity_b.id.clone() => process_flow(commodity_b.clone(), coeff),
+            },
+            Some(commodity_a.id.clone()),
+        );
+        let processes = indexmap! {process.id.clone() => process.clone()};
+        let template = agents(IndexSet::from([region_id.clone()]))["agent1"].clone();
+        let mut agent = agent_with_share(
+            &template,
+            "agent1".into(),
+            &commodity_a,
+            &region_id,
+            year,
+            Some(process),
+        );
+        agent.agent_type = agent_type;
+        agent
+            .commodity_portions
+            .insert((commodity_b.id.clone(), year), Dimensionless(0.5));
+        let agents = indexmap! {agent.id.clone() => agent};
+
+        let result = build_agent_graphs_for_model(&processes, &agents, &[], &[year]);
+        assert_eq!(result.is_ok(), expected_ok);
     }
 
     #[test]
@@ -698,7 +765,7 @@ mod tests {
         agents.insert(input_agent_id.clone(), input_agent);
         agents.insert(output_agent_id.clone(), output_agent);
 
-        let graphs = build_agent_graphs_for_model(&processes, &agents, &[], &[year]);
+        let graphs = build_agent_graphs_for_model(&processes, &agents, &[], &[year]).unwrap();
         let graph = &graphs[&year];
         let input_node = graph_node(
             graph,

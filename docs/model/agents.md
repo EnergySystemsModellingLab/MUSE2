@@ -32,6 +32,14 @@ activity-derived flow propagation, mothballing, etc.) is the same for all agent 
 The `agent_type` column of [`agents.csv`][agents-csv] selects competitive agents (`competitive`),
 portfolio agents (`portfolio`), or population agents (`population`).
 
+Competitive and population agents select assets for each of their markets separately, and only
+account for the primary outputs of their assets. They therefore cannot own processes which link
+their markets: each process that such an agent could own (the processes of its existing assets and
+those in its search space) may have flows of at most one commodity which the agent is responsible
+for. For example, a competitive agent responsible for both gas and electricity cannot own a
+gas-fired generator. The model fails to load if this is not the case. Portfolio agents optimise all
+of their markets together, so are not restricted in this way.
+
 ## Competitive agents
 
 Competitive agents select assets in a series of rounds. In each round, every remaining option (a
