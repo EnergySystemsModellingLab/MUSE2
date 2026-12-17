@@ -1,8 +1,6 @@
 //! Coordinates agent runs across markets and planning years.
 use super::agent::run_agent;
-use super::agent::{
-    AllDemandMap, Selection, update_demand_with_external_inputs, update_demand_with_flows,
-};
+use super::agent::{AllDemandMap, Selection, get_own_demand, update_demand_with_external_inputs};
 use crate::agent::{Agent, AgentID};
 use crate::asset::AssetRef;
 use crate::commodity::{CommodityID, CommodityMap};
@@ -230,8 +228,7 @@ pub fn run_cycle(
             &flows,
             &retained.assets,
         );
-        let mut own_demand = AllDemandMap::new();
-        update_demand_with_flows(&mut own_demand, &flows, &retained.assets);
+        let own_demand = get_own_demand(&model.agents[agent_id], &flows, &retained.assets);
         own_demands.insert(agent_region, own_demand);
         retained_first_pass.extend(retained);
     }

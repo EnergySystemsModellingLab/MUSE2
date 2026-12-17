@@ -354,13 +354,26 @@ pub fn collect_agent_limits(
     (addition_limits, total_limits)
 }
 
-/// Update the demand map with all the flows of a set of assets.
+/// Get an agent's own net demand from the flows of a set of its assets.
 ///
-/// Consumption by the assets increases demand and their production (including any secondary
-/// outputs) reduces it. This should only be applied to the own demand of the agent which owns the
-/// assets: production by one agent must not meet the demand of another.
-pub fn update_demand_with_flows(demand: &mut AllDemandMap, flows: &FlowMap, assets: &[AssetRef]) {
-    apply_flows_to_demand(demand, flows, assets, |_, _, _| true);
+/// Consumption by the assets increases demand and their production reduces it. Only portfolio
+/// agents count secondary outputs, as only they account for secondary outputs when selecting
+/// assets. For other agent types, all demand must be met by assets with the commodity as their
+/// primary output.
+pub fn get_own_demand(agent: &Agent, flows: &FlowMap, assets: &[AssetRef]) -> AllDemandMap {
+    let count_secondary_outputs = agent.agent_type == AgentType::Portfolio;
+    let mut own_demand = AllDemandMap::new();
+    apply_flows_to_demand(
+        &mut own_demand,
+        flows,
+        assets,
+        |asset, commodity_id, flow| {
+            count_secondary_outputs
+                || flow < Flow(0.0)
+                || asset.primary_output_commodity() == Some(commodity_id)
+        },
+    );
+    own_demand
 }
 
 /// Update the demand map with the input flows of a set of assets only.
@@ -417,7 +430,10 @@ fn add_own_demand(
 
 /// Set any negative demand (i.e. a surplus) in a market to zero.
 ///
-/// This is for agents which solve their markets in turn, which cannot make use of a surplus.
+/// This is for agents which solve their markets in turn, whose algorithms require non-negative
+/// demand. These agents ignore secondary outputs and select assets to meet demand rather than exceed
+/// it, so a surplus should only arise from rounding error, or in the second pass of the circularity
+/// algorithm, if the agent's assets retained from the first pass produce more than it needs.
 fn ignore_surplus(market_demand: &mut DemandMap) {
     for demand in market_demand.values_mut() {
         *demand = demand.max(Flow(0.0));
