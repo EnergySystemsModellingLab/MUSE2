@@ -1,0 +1,39 @@
+src/simulation/orchestration.rs
+  s_f31408a6f44a43::t_56d9461994ad35 4,57,125-126,136,148
+  s_f31408a6f44a43::t_886540834ef73b 22,186-189,191-192,194-196,205,220,222-236,239-240,242-243,256-257,272
+src/simulation/agent/population.rs
+  s_f31408a6f44a43::t_7ec069e34590d9 48,65
+  s_f31408a6f44a43::t_867dcfa81f520d 49
+src/simulation/agent/competitive.rs
+  s_f31408a6f44a43::t_867dcfa81f520d 53
+  s_f31408a6f44a43::t_7ec069e34590d9 52,69
+src/simulation/agent.rs
+  s_f31408a6f44a43::t_28942303fffa97 393,395-397,411
+  s_f31408a6f44a43::t_7ec069e34590d9 161,178,195
+  s_f31408a6f44a43::t_867dcfa81f520d 162
+  s_f31408a6f44a43::t_eb589c9262796f 347,349-351,356-361
+src/simulation/agent/portfolio.rs
+  s_f31408a6f44a43::t_7ec069e34590d9 43,60,66
+  s_f31408a6f44a43::t_867dcfa81f520d 34-35,44
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "be864ca1e89db46ec3a4c188dc74b5348f8b7a50",
+  "prompts": {},
+  "humans": {
+    "h_e76403a1cd4bf1": {
+      "author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    }
+  },
+  "sessions": {
+    "s_f31408a6f44a43": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f9cd546c-0934-428c-b6f8-9729fe041e2c",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    }
+  }
+}
