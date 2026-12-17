@@ -1,0 +1,41 @@
+schemas/settings.yaml
+  s_5fe7e7b1c41093::t_e06dffbdcfee46 34-39
+  h_e76403a1cd4bf1 40
+src/cli.rs
+  s_5fe7e7b1c41093::t_e06dffbdcfee46 14,58-60,162-164,218-225
+src/settings.rs
+  s_5fe7e7b1c41093::t_e06dffbdcfee46 58-59,71
+benches/examples.rs
+  s_5fe7e7b1c41093::t_3afb6177204e1d 19
+tests/cli.rs
+  s_5fe7e7b1c41093::t_38c8680b92e015 128-147
+tests/regression.rs
+  s_5fe7e7b1c41093::t_e06dffbdcfee46 70-72
+  s_5fe7e7b1c41093::t_34cee81c973037 47-48
+tests/regenerate_test_data.sh
+  s_5fe7e7b1c41093::t_34cee81c973037 37-38
+  s_5fe7e7b1c41093::t_e06dffbdcfee46 41
+docs/release_notes/upcoming.md
+  s_5fe7e7b1c41093::t_ba5aaa1d0f717c 23-24,56
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e8c1eae05af00c8e6afba121ee4f25abcaaae9c6",
+  "prompts": {},
+  "humans": {
+    "h_e76403a1cd4bf1": {
+      "author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    }
+  },
+  "sessions": {
+    "s_5fe7e7b1c41093": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "efeecee4-b883-44d9-a81c-7e2cac16f4d5",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    }
+  }
+}
