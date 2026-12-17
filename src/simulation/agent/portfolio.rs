@@ -65,7 +65,7 @@ pub fn run_agent(
 ) -> Result<Selection> {
     let mut markets = IndexMap::new();
     let mut options = AssetOptions::default();
-    for (commodity_id, commodity_portion) in get_agent_markets(model, agent, region_id, year) {
+    for (commodity_id, commodity_portion) in get_agent_markets(agent, year) {
         let commodity = &model.commodities[&commodity_id];
         let mut market_demand = get_demand_portion_for_market(
             &model.time_slice_info,

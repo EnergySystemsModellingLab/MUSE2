@@ -1,5 +1,4 @@
 //! Code for running agent optimisations.
-use super::market::MarketSet;
 use super::{ActivityMap, FlowMap, create_flow_map};
 use crate::agent::{Agent, AgentType};
 use crate::asset::{AssetIterator, AssetPool, AssetRef};
@@ -13,7 +12,6 @@ use crate::time_slice::{TimeSliceInfo, TimeSliceSelection};
 use crate::units::{Capacity, Dimensionless, Flow};
 use anyhow::Result;
 use indexmap::{IndexMap, IndexSet};
-use itertools::Itertools;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -210,35 +208,14 @@ pub fn run_agent(
     )
 }
 
-/// Get the markets an agent is responsible for in a region and year, along with the agent's
-/// portion of each commodity.
-///
-/// The markets are returned in their order in the market order, so that an agent
-/// which owns both sides of a flow solves the consuming market first. Markets which are not in the
-/// market order are skipped.
-pub fn get_agent_markets(
-    model: &Model,
-    agent: &Agent,
-    region_id: &RegionID,
-    year: u32,
-) -> Vec<(CommodityID, Dimensionless)> {
-    let market_order: Vec<_> = model.market_order[&year]
-        .iter()
-        .flat_map(MarketSet::iter_markets)
-        .collect();
-
+/// Get the commodities an agent is responsible for in a given year, along with the agent's portion
+/// of each.
+pub fn get_agent_markets(agent: &Agent, year: u32) -> Vec<(CommodityID, Dimensionless)> {
     agent
         .commodity_portions
         .iter()
         .filter(|((_, portion_year), _)| *portion_year == year)
-        .filter_map(|((commodity_id, _), portion)| {
-            let rank = market_order
-                .iter()
-                .position(|(c, r)| c == commodity_id && r == region_id)?;
-            Some((rank, commodity_id, *portion))
-        })
-        .sorted_by_key(|(rank, ..)| *rank)
-        .map(|(_, commodity_id, portion)| (commodity_id.clone(), portion))
+        .map(|((commodity_id, _), portion)| (commodity_id.clone(), *portion))
         .collect()
 }
 
@@ -356,39 +333,31 @@ pub fn collect_agent_limits(
 
 /// Get an agent's own net demand from the flows of a set of its assets.
 ///
-/// Consumption by the assets increases demand and their production reduces it. Only portfolio
-/// agents count secondary outputs, as only they account for secondary outputs when selecting
-/// assets. For other agent types, all demand must be met by assets with the commodity as their
-/// primary output.
-pub fn get_own_demand(agent: &Agent, flows: &FlowMap, assets: &[AssetRef]) -> AllDemandMap {
-    let count_secondary_outputs = agent.agent_type == AgentType::Portfolio;
+/// Consumption by the assets increases demand and their production reduces it. Only flows of
+/// commodities which the agent is responsible for are counted; the rest are external demand (see
+/// [`update_demand_with_external_inputs`]). This includes secondary outputs, which portfolio agents
+/// account for when selecting assets. Other agent types cannot own processes with secondary outputs
+/// of their own commodities.
+pub fn get_own_demand(
+    agent: &Agent,
+    year: u32,
+    flows: &FlowMap,
+    assets: &[AssetRef],
+) -> AllDemandMap {
     let mut own_demand = AllDemandMap::new();
-    apply_flows_to_demand(
-        &mut own_demand,
-        flows,
-        assets,
-        |asset, commodity_id, flow| {
-            count_secondary_outputs
-                || flow < Flow(0.0)
-                || asset.primary_output_commodity() == Some(commodity_id)
-        },
-    );
+    apply_flows_to_demand(&mut own_demand, flows, assets, |_, commodity_id, _| {
+        agent.is_responsible_for(commodity_id, year)
+    });
     own_demand
 }
 
-/// Update the demand map with the input flows of a set of assets only.
+/// Update the demand map with the external input flows of a set of assets.
 ///
-/// This increases demand by the consumption of the assets. As production does not reduce demand,
-/// all agents responsible for a market see the same demand and take their own portion of it,
-/// regardless of whether the agents sharing the market have already been solved.
-pub fn update_demand_with_inputs(demand: &mut AllDemandMap, flows: &FlowMap, assets: &[AssetRef]) {
-    apply_flows_to_demand(demand, flows, assets, |_, _, flow| flow < Flow(0.0));
-}
-
-/// Update the demand map with the external input flows of a set of assets only.
-///
-/// This is like [`update_demand_with_inputs`], but skips consumption of commodities which the
-/// consuming asset's agent is responsible for, since the agent meets all of that demand itself.
+/// This increases demand by the consumption of the assets. Consumption of commodities which the
+/// consuming asset's agent is responsible for is skipped, since the agent meets all of that demand
+/// itself. As production does not reduce demand, all agents responsible for a market see the same
+/// demand and take their own portion of it, regardless of whether the agents sharing the market
+/// have already been solved.
 pub fn update_demand_with_external_inputs(
     model: &Model,
     year: u32,
@@ -430,10 +399,10 @@ fn add_own_demand(
 
 /// Set any negative demand (i.e. a surplus) in a market to zero.
 ///
-/// This is for agents which solve their markets in turn, whose algorithms require non-negative
-/// demand. These agents ignore secondary outputs and select assets to meet demand rather than exceed
-/// it, so a surplus should only arise from rounding error, or in the second pass of the circularity
-/// algorithm, if the agent's assets retained from the first pass produce more than it needs.
+/// This is for agents which solve their markets separately, whose algorithms require non-negative
+/// demand. These agents select assets to meet demand rather than exceed it, so a surplus should
+/// only arise from rounding error, or in the second pass of the circularity algorithm, if the
+/// agent's assets retained from the first pass produce more than it needs.
 fn ignore_surplus(market_demand: &mut DemandMap) {
     for demand in market_demand.values_mut() {
         *demand = demand.max(Flow(0.0));

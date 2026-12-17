@@ -19,7 +19,6 @@ use crate::simulation::PriceMap;
 use crate::simulation::agent::{
     AllDemandMap, AssetOptions, DemandMap, Selection, add_own_demand, get_agent_markets,
     get_demand_portion_for_market, get_market_asset_options, ignore_surplus,
-    update_demand_with_inputs,
 };
 use crate::simulation::prices::Prices;
 use crate::units::{Activity, Capacity, Dimensionless, Flow};
@@ -37,9 +36,8 @@ use std::sync::Arc;
 /// Run the population algorithm for an agent in a region, for all the markets it is responsible
 /// for.
 ///
-/// The agent's markets are solved in turn. In each market, the agent meets its share of the
-/// external demand plus its own net demand, which is updated with the inputs of the assets
-/// selected for each market in turn.
+/// The agent's markets are solved separately, as the agent cannot own processes which link them. In
+/// each market, the agent meets its share of the external demand plus its own net demand.
 ///
 /// # Arguments
 ///
@@ -70,9 +68,8 @@ pub fn run_agent(
     excluded_processes: &IndexSet<ProcessID>,
     mut debug_writer: Option<&mut DebugDataWriter>,
 ) -> Result<Selection> {
-    let mut own_demand = own_demand.clone();
     let mut agent_selection = Selection::default();
-    for (commodity_id, commodity_portion) in get_agent_markets(model, agent, region_id, year) {
+    for (commodity_id, commodity_portion) in get_agent_markets(agent, year) {
         debug!(
             "Running agent '{}' in market '{commodity_id}|{region_id}'",
             agent.id
@@ -85,7 +82,7 @@ pub fn run_agent(
             region_id,
             commodity_portion,
         );
-        add_own_demand(&mut market_demand, &own_demand, commodity, region_id);
+        add_own_demand(&mut market_demand, own_demand, commodity, region_id);
         ignore_surplus(&mut market_demand);
         let options = get_market_asset_options(
             model,
@@ -107,7 +104,6 @@ pub fn run_agent(
             year,
             debug_writer.as_deref_mut(),
         )?;
-        update_demand_with_inputs(&mut own_demand, &selection.flow_map(), &selection.assets);
         agent_selection.extend(selection);
     }
 

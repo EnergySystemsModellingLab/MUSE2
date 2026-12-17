@@ -228,7 +228,7 @@ pub fn run_cycle(
             &flows,
             &retained.assets,
         );
-        let own_demand = get_own_demand(&model.agents[agent_id], &flows, &retained.assets);
+        let own_demand = get_own_demand(&model.agents[agent_id], year, &flows, &retained.assets);
         own_demands.insert(agent_region, own_demand);
         retained_first_pass.extend(retained);
     }
