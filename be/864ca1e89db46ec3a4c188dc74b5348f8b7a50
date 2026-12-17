@@ -4,9 +4,11 @@ src/simulation/orchestration.rs
 src/simulation/agent/population.rs
   s_f31408a6f44a43::t_7ec069e34590d9 48,65
   s_f31408a6f44a43::t_867dcfa81f520d 49
+  s_f31408a6f44a43::t_6f035fec97c0cc 20,39-40,78,85
 src/simulation/agent/competitive.rs
   s_f31408a6f44a43::t_867dcfa81f520d 53
   s_f31408a6f44a43::t_7ec069e34590d9 52,69
+  s_f31408a6f44a43::t_6f035fec97c0cc 20,43-44,82,89
 src/simulation/agent.rs
   s_f31408a6f44a43::t_28942303fffa97 393,395-397,411
   s_f31408a6f44a43::t_7ec069e34590d9 161,178,195
