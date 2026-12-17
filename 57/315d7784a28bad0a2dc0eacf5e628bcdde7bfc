@@ -1,0 +1,21 @@
+docs/model/agents.md
+  s_f31408a6f44a43::t_e9d7295b4c4d5c 455-456
+src/simulation/agent/portfolio/optimisation.rs
+  s_f31408a6f44a43::t_9f506412e7e69c 26-31,76
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "57315d7784a28bad0a2dc0eacf5e628bcdde7bfc",
+  "prompts": {},
+  "sessions": {
+    "s_f31408a6f44a43": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f9cd546c-0934-428c-b6f8-9729fe041e2c",
+        "model": "unknown"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    }
+  }
+}
