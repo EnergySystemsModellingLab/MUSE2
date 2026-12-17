@@ -9,7 +9,9 @@ use crate::input::{
     deserialise_finite_non_negative, deserialise_proportion_nonzero, input_err_msg,
     is_sorted_and_unique, read_toml,
 };
-use crate::units::{Capacity, Dimensionless, Flow, MoneyPerCapacityPerYear, MoneyPerFlow};
+use crate::units::{
+    Capacity, Dimensionless, Flow, MoneyPerCapacity, MoneyPerCapacityPerYear, MoneyPerFlow,
+};
 use anyhow::{Context, Result, ensure};
 use itertools::Itertools;
 use log::warn;
@@ -74,6 +76,14 @@ pub struct ModelParameters {
     /// Additive penalty per unit of capacity used across the whole year.
     #[serde(deserialize_with = "deserialise_finite_non_negative")]
     pub annual_utilisation_penalty: MoneyPerCapacityPerYear,
+    /// Negligible annual cost per unit of capacity added in the portfolio agent optimisation.
+    ///
+    /// Without this, capacity with no fixed costs (e.g. that of existing assets with no fixed O&M
+    /// costs) is free, so the optimisation may retain more of it than it needs.
+    ///
+    /// Don't change unless you know what you're doing.
+    #[serde(deserialize_with = "deserialise_finite_non_negative")]
+    pub capacity_epsilon_cost: MoneyPerCapacity,
     /// The maximum number of iterations to run the "ironing out" step of agent investment for
     pub max_ironing_out_iterations: u32,
     /// The relative tolerance for price convergence in the ironing out loop
@@ -111,6 +121,7 @@ impl Default for ModelParameters {
             value_of_lost_load: MoneyPerFlow(1e9),
             seasonal_utilisation_penalty: MoneyPerCapacityPerYear(1e-6),
             annual_utilisation_penalty: MoneyPerCapacityPerYear(1e-5),
+            capacity_epsilon_cost: MoneyPerCapacity(1e-6),
             max_ironing_out_iterations: 1,
             price_tolerance: Dimensionless(1e-6),
             price_cycle_iterations: 1,
@@ -314,6 +325,8 @@ impl ModelParameters {
         );
 
         // commodity_balance_epsilon already validated with deserialise_finite_non_negative
+
+        // capacity_epsilon_cost already validated with deserialise_finite_non_negative
 
         // value_of_lost_load
         check_value_of_lost_load(self.value_of_lost_load)?;

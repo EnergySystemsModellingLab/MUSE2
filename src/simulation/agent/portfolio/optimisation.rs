@@ -8,7 +8,7 @@ use crate::simulation::ActivityMap;
 use crate::simulation::agent::DemandMap;
 use crate::simulation::prices::{PriceMap, Prices};
 use crate::time_slice::{TimeSliceID, TimeSliceInfo};
-use crate::units::{Activity, Capacity};
+use crate::units::{Activity, Capacity, MoneyPerCapacity};
 use anyhow::{Context, Result};
 use highs::{RowProblem as Problem, Sense};
 use indexmap::IndexMap;
@@ -53,7 +53,8 @@ impl CapacityVar {
 ///
 /// The variable for a continuous asset represents its absolute capacity. For an asset with
 /// discrete capacity it is an integer variable counting tranches. In both cases the cost coefficient
-/// is the asset's annual fixed cost for the capacity represented by one unit of the variable.
+/// is the asset's annual fixed cost plus `epsilon_cost`, for the capacity represented by one unit of
+/// the variable. `epsilon_cost` is negligible, but ensures that capacity is never free.
 /// Bounds are `0..=upper`, where `upper` is:
 /// - for candidates (at most one per process), the process addition limit, if any (otherwise
 ///   unbounded), rounded down to a whole number of tranches if discrete
@@ -63,11 +64,12 @@ fn add_capacity_vars(
     problem: &mut Problem,
     assets: &[AssetRef],
     addition_limits: &HashMap<ProcessID, Capacity>,
+    epsilon_cost: MoneyPerCapacity,
 ) -> IndexMap<AssetRef, CapacityVar> {
     assert!(problem.num_cols() > 0); // must come after activity variables
     let mut vars = IndexMap::new();
     for asset in assets {
-        let cost = annual_fixed_cost(asset).value();
+        let cost = (annual_fixed_cost(asset) + epsilon_cost).value();
         let capacity_var = match asset.capacity() {
             AssetCapacity::Discrete {
                 num_tranches,
@@ -195,7 +197,13 @@ pub fn perform_optimisation(
         &input_prices,
         year,
     );
-    let capacity_vars = add_capacity_vars(&mut problem, assets, addition_limits); // must come after activity vars
+    // Must come after activity vars
+    let capacity_vars = add_capacity_vars(
+        &mut problem,
+        assets,
+        addition_limits,
+        model.parameters.capacity_epsilon_cost,
+    );
 
     // Add constraints
     add_constraints(

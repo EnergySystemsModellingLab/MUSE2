@@ -14,6 +14,9 @@
 - The `portfolio` agent type now handles discrete capacities (from `tranche_size` in `processes.csv`
   or `num_tranches` in `assets.csv`) properly, using integer variables in its optimisation rather than
   rounding capacities up afterwards. This can make the optimisation slower ([#1619])
+- A negligible cost per unit of capacity is added in the `portfolio` agent optimisation, so that
+  agents don't retain capacity they don't need when it has no fixed costs. It can be configured with
+  `capacity_epsilon_cost` in `model.toml` (default: 1e-6)
 
 ## Breaking changes
 
