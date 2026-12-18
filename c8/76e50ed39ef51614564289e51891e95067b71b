@@ -1,0 +1,19 @@
+docs/model/commodity_graphs.md
+  s_969869cce9348a::t_2829298fbc864d 272
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c876e50ed39ef51614564289e51891e95067b71b",
+  "prompts": {},
+  "sessions": {
+    "s_969869cce9348a": {
+      "agent_id": {
+        "tool": "github-copilot-cli",
+        "id": "6cf4d8e2-bbf7-4e7c-be26-3da3d3fade5f",
+        "model": "unknown"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    }
+  }
+}
