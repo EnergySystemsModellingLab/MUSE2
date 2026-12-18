@@ -10,9 +10,10 @@ Each agent has:
 
 - **Commodity portions**: the share of the external demand for each commodity that the agent is
   responsible for in each milestone year (see
-  [`agent_commodity_portions.csv`][agent-commodity-portions-csv]). An agent with a portion for a
-  commodity is also responsible for all of the demand for that commodity from its own assets (see
-  [Agent Shares][agent-shares]).
+  [`agent_commodity_portions.csv`][agent-commodity-portions-csv]). An agent with a defined portion
+  for a commodity is also responsible for all of the demand for that commodity from its own assets
+  (see [Agent Shares][agent-shares]). A portion of zero means the agent only meets demand generated
+  by its own assets, if applicable.
 - A **search space**: the processes that the agent may invest in for each commodity, region and
   milestone year (see [`agent_search_spaces.csv`][agent-search-spaces-csv]).
 - An **objective** for each milestone year, such as levelised cost (`lcox`) or net present value

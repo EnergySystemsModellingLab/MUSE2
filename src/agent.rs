@@ -58,6 +58,17 @@ impl Agent {
             .contains_key(&(commodity_id.clone(), year))
     }
 
+    /// Whether the agent has a non-zero share of the external demand for the commodity in the given
+    /// year.
+    ///
+    /// An agent with a share of zero is responsible only for the demand arising from its own assets
+    /// (see [`Agent::is_responsible_for`]).
+    pub fn has_external_share_of(&self, commodity_id: &CommodityID, year: u32) -> bool {
+        self.commodity_portions
+            .get(&(commodity_id.clone(), year))
+            .is_some_and(|portion| *portion > Dimensionless(0.0))
+    }
+
     /// Get all the processes in this agent's search space which produce the commodity in the given
     /// region and year.
     ///
