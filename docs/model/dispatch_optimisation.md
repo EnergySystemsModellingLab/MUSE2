@@ -151,11 +151,16 @@ These constraints are defined in the optional `commodity_constraints.csv` file. 
 `SED` and `OTH` commodities, but not `SVD` commodities. The feature is experimental and requires
 `please_give_me_broken_results = true` in `model.toml`.
 
+> **Note:** as the full-system dispatch is only run in the base year, commodity constraints
+> currently only affect the base-year seed prices. They are not taken into account by agents when
+> selecting and operating assets, so they will not be respected in the results.
+
 ## Shadow Prices
 
 The dual values (shadow prices) of the commodity balance constraints represent the marginal cost of
 satisfying an additional unit of demand for that commodity in region \\( r \\) during selection
- \\( s \\). These shadow prices are used in in partial system dispatch.
+ \\( s \\). They are not used to calculate commodity prices, but are written to the
+`debug_commodity_balance_duals.csv` output file when the `debug_model` setting is enabled.
 
 ---
 
@@ -213,42 +218,6 @@ how strongly activity is spread within seasons, while the annual parameter contr
 is spread across seasons. Both are weighted objective terms, so their values should be small enough
 that smoothing dispatch does not outweigh meaningful differences in operating cost (default for
 `seasonal_utilisation_penalty` and `annual_utilisation_penalty` are `1e-6` and `1e-5` respectively).
-
----
-
-## Candidate Dispatch Run
-
-The full-system dispatch implementation can perform a second run that includes
-**candidate assets** — technologies not yet commissioned but available for investment — alongside
-the existing assets. The purpose of this run is to obtain shadow prices for commodities that are
-not consumed or produced in the primary dispatch solution.
-
-In the primary dispatch, a commodity balance constraint will only have a non-zero shadow price if
-the corresponding constraint is binding (i.e. supply exactly meets demand). For a commodity that is
-neither produced nor consumed by any active asset, the constraint is trivially satisfied and its
-dual value is zero. This gives no signal to the investment model about the potential value of new
-capacity for that commodity.
-
-By including candidate assets in the second run, MUSE2 ensures that every commodity served by at
-least one candidate process has a balance constraint that can be binding, yielding a meaningful
-shadow price. To guarantee a non-zero shadow price even when there is no existing demand for the
-commodity, a small epsilon is added to the lower bound of commodity balance constraints where
-candidate assets are present:
-
-\\[
-  \mathrm{Bound}\_{c, r, s} = \begin{cases}
-    \max\left( \mathrm{Demand}\_{c, r, s}\, \epsilon \right) &
-      \text{if } c \in \mathbf{C}^{\mathrm{SVD}} \text{ and candidate assets serve } (c, r, s) \\\\
-    \epsilon &
-      \text{if } c \in \mathbf{C}^{\mathrm{SED}} \text{ and candidate assets serve } (c, r, s) \\\\
-    \mathrm{Demand}\_{c, r, s} &
-      \text{if } c \in \mathbf{C}^{\mathrm{SVD}} \\\\
-    0 &
-      \text{if } c \in \mathbf{C}^{\mathrm{SED}}
-  \end{cases}
-\\]
-
-where \\( \epsilon \\) is the `commodity_balance_epsilon` parameter.
 
 ---
 
