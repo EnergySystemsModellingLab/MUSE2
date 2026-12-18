@@ -1,0 +1,42 @@
+src/input.rs
+  s_7da54e74fde328::t_9d71fa92942097 116-130,508-528,530-533
+docs/release_notes/upcoming.md
+  s_7da54e74fde328::t_38800e0e10ebf4 25-27
+docs/model/investment.md
+  h_e76403a1cd4bf1 71-74
+src/input/agent/commodity_portion.rs
+  s_7da54e74fde328::t_2ccce63a767080 2,26-29
+schemas/input/agent_commodity_portions.yaml
+  s_7da54e74fde328::t_984343c01462b4 29
+  s_7da54e74fde328::t_38800e0e10ebf4 30-32
+src/graph/agents.rs
+  s_7da54e74fde328::t_cda8b0718795cc 87-90,100,132,186-187
+  s_7da54e74fde328::t_45ae8776af1a74 133-135,188-189
+  s_7da54e74fde328::t_8b0df4e1f81a3e 142-143
+docs/model/agents.md
+  h_e76403a1cd4bf1 13,15-16
+  h_e76403a1cd4bf1 14
+src/agent.rs
+  s_7da54e74fde328::t_cda8b0718795cc 61-71
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "114ab14f59161071eaa254a0b939559a360b8e75",
+  "prompts": {},
+  "humans": {
+    "h_e76403a1cd4bf1": {
+      "author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    }
+  },
+  "sessions": {
+    "s_7da54e74fde328": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4adb9c39-6cba-4898-895b-7342884670f7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    }
+  }
+}
