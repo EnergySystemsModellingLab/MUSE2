@@ -4,17 +4,21 @@
 coefficients determine the resulting input and output flows of each *Commodity*.
 
 **Agent:** A decision-making entity in the system. An *Agent* is responsible for serving a
-user-specified portion of a *Commodity* demand or *Service Demand*. *Agents* invest in and operate
-*Assets* to serve demands and produce *Commodities*.
+user-specified portion (its *Agent Share*) of a *Commodity* demand. *Agents* invest in and operate
+*Assets* to serve demands and produce *Commodities*. How an *Agent* does this is determined by its
+*Agent Type*.
 
 **Agent Objective:** One or more objectives that an *Agent* considers when deciding which *Process*
 to invest in. Objectives can be economic, environmental, or others. An *Agent* can use multiple
 objectives when applying a *Decision Rule*.
 
-**Agent Share:** The portion of a *Commodity* demand for which an *Agent* is responsible. *Agent*
-shares determine how total demand is divided between agents and can also scale investment limits.
-For example, if total electricity demand is 100 PJ and an *Agent* has a 25% *Agent Share*, that
-*Agent* is responsible for 25 PJ of demand.
+**Agent Share:** The portion of the external demand for a *Commodity* for which an *Agent* is
+responsible, i.e. the demand which does not come from the *Agent*'s own *Assets*. *Agent* shares
+determine how external demand is divided between agents. For example, if external electricity
+demand is 100 PJ and an *Agent* has a 25% *Agent Share*, that *Agent* is responsible for 25 PJ of
+this demand (plus any electricity demand from its own *Assets*).
+
+**Agent Type:** The algorithm an *Agent* uses to select and operate *Assets*.
 
 **Annualised Capital Cost:** The annual cost equivalent of an upfront *Capital Cost*, calculated
 using the *Capital Recovery Factor* for the relevant *Asset* *Lifetime* and *Discount Rate*. For
@@ -85,8 +89,8 @@ produced and/or consumed by *Processes* in the model. A *Service Demand* is a ty
 is defined at the end point of the system.
 
 **Commodity Graph:** A directed graph built by MUSE2 for each *Milestone Year*, in which nodes are
-*Commodity Markets* and edges are *Processes*. It is used to validate the model, determine the
-*Investment Order* and identify *Circular Commodity Dependencies*.
+*Commodity Markets* and edges are *Processes*. It is used to validate the model, determine the order
+in which *Commodity* prices are calculated and identify *Circular Commodity Dependencies*.
 
 **Commodity Levy:** Represents a tax, levy or other external cost on a *Commodity*. Levies can be
 applied to all *Commodity* production (sum of output of all *Assets* for that *Commodity*), net
@@ -94,9 +98,9 @@ production (sum of output and input for all *Assets*), or all consumption (sum o
 *Assets*). It can also be negative, indicating an incentive on *Commodity*
 production/consumption/net.
 
-**Commodity Market:** The market for a particular *Commodity* in a *Region*. MUSE2 evaluates each
-market during investment and calculates prices for the *Commodity* based on the operation of
-relevant *Assets* and the applicable *Pricing Strategy*.
+**Commodity Market:** The market for a particular *Commodity* in a *Region*. *Agents* invest to
+meet their share of the demand in each market, and MUSE2 calculates prices for the *Commodity* based
+on the operation of relevant *Assets* and the applicable *Pricing Strategy*.
 
 **Decision Rule:** The rule via which an *Agent* uses the *Agent Objective(s)* to decide between
 *Process* options to invest in.
@@ -109,10 +113,9 @@ across the year remains equal to the annual demand.
 present-value terms. For example, a discount rate of 0.05 means that £100 received in one year's
 time is valued at approximately £95.24 today (100 / (1 + 0.05)).
 
-**Dispatch:** The way in which *Assets* are operated to serve demand. Within the limits imposed by
-*Availability*, *Commodity* balances, and other user-defined constraints, MUSE2 effectively dispatches
-*Assets* in *Merit Order*: cheaper *Assets* are used first, up to their available capacity or until
-demand is met. The resulting operation is calculated by a least-cost linear program.
+**Dispatch:** The way in which *Assets* are operated to serve demand. In MUSE2, each *Agent*
+decides how to operate its own *Assets* when it selects them, within the limits imposed by
+*Availability* and its share of demand, using the algorithm for its *Agent Type*.
 
 **End Year:** The final year in the model *Time Horizon*.
 
@@ -139,15 +142,16 @@ commodities.
 and *Milestone Year*. Appraisal considers the *Agent Objective*, expected costs, commodity prices,
 and the asset's expected operation alongside any assets the agent has already selected.
 
-**Investment Order:** The sequence in which *Commodity* markets are considered for investment.
-MUSE2 generally processes downstream markets before upstream markets, so that demand for input
-*Commodities* created by committed *Assets* is known when the upstream markets are evaluated. For
-example, investment in electricity generation is considered before investment in gas production
-when gas is used to generate electricity.
+**Investment Order:** The sequence in which *Agents* make their investment decisions in each
+*Region*, determined from the *Agent Graph*. MUSE2 generally runs downstream *Agents* before
+upstream *Agents*, so that demand for input *Commodities* created by committed *Assets* is known
+when the upstream *Agents* invest. For example, an *Agent* generating electricity invests before an
+*Agent* producing gas when gas is used to generate electricity.
 
-**Ironing-out Loop:** The repeated sequence of *Agent* investment and *Dispatch* used to resolve
-price instability introduced by new capacity commitments. The loop stops when time-slice-weighted
-market prices converge within the configured tolerance or the maximum number of iterations is reached.
+**Ironing-out Loop:** The repeated sequence of *Agent* investment and price calculation used to
+resolve price instability introduced by new capacity commitments. The loop stops when
+time-slice-weighted market prices converge within the configured tolerance or the maximum number of
+iterations is reached.
 
 **Levelised Cost of X (LCOX):** The cost per unit of output *Commodity* X from an *Asset*,
 calculated by dividing its discounted lifetime costs by its discounted lifetime output under a
@@ -181,7 +185,8 @@ output commodities.
 balanced. MUSE2 does not attempt to equilibrate the whole economy.
 
 **Pricing Strategy:** The method used to calculate a *Commodity*'s price. This includes *Marginal
-Cost* pricing, *Full Cost* pricing, and *Shadow Price* pricing.
+Cost* pricing and *Full Cost* pricing, based either on the highest-cost producing *Asset* or on an
+average across producing *Assets*.
 
 **Process:** A blueprint of an available *Process* that converts *Input Commodities* to *Output
 Commodities*. *Processes* have economic attributes of *Capital Cost*, *Fixed Operating Cost* per
@@ -209,10 +214,6 @@ sector, etc.
 
 **Service Demand (SVD):** A *Commodity* consumed at the boundary of the modelled system to represent
 demand for a service. For example, tonne-kilometres of road freight or PJ of useful heat demand.
-
-**Shadow Price:** The value of relaxing a *Commodity* balance constraint by one unit, as calculated
-by the *Dispatch* optimisation. For example, a high *Shadow Price* indicates that one additional
-unit of a *Commodity* would substantially improve the optimisation objective because supply is scarce.
 
 **Supply Equals Demand (SED):** An SED *Commodity* is a type of *Commodity* that is both consumed and
 produced by *Assets* in the system. In fully resolved systems, supply of these *Commodities* is

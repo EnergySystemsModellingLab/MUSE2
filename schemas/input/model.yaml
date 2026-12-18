@@ -20,7 +20,7 @@ properties:
       inflation. Monetary inputs should use a consistent currency and reference year.
   candidate_asset_capacity:
     type: number
-    description: Capacity to give to candidate assets in dispatch optimisation
+    description: Initial capacity given to candidate assets, before agents choose how much capacity to invest in
     default: 0.0001
     notes: |
       The default value should work. Do not change this value unless you know what you're doing!
@@ -29,6 +29,9 @@ properties:
     description: Epsilon added to commodity balance lower bounds to force some dispatch by candidate assets
     default: 1e-6
     notes: |
+      As candidate assets are not currently included in the full-system dispatch optimisation (which
+      is only run in the base year), this parameter currently has no effect.
+
       The default value should work. Do not change this value unless you know what you're doing!
   capacity_epsilon_cost:
     type: number
@@ -44,8 +47,8 @@ properties:
     description: Scales the size of inferred investment tranches for candidate assets
     default: 0.05
     notes: |
-      When a process does not define `tranche_size`, candidate assets for investment are assigned a
-      tranche whose capacity is this fraction of the characteristic capacity scale based on annual
+      Only used by `competitive` agents. When a process does not define `tranche_size`, candidate
+      assets for investment are assigned a tranche whose capacity is this fraction of the characteristic capacity scale based on annual
       demand. Each investment round appraises one such tranche.
 
       Must be >0 and <=1.
@@ -53,7 +56,7 @@ properties:
       produce larger tranches.
   fallback_pricing_strategy:
     type: string
-    description: Pricing strategy used to calculate fallback prices in the mini dispatch optimisation during investment appraisal
+    description: Pricing strategy used to calculate fallback prices in the mini dispatch optimisation during investment appraisal by `competitive` agents
     default: full_average
     enum:
       - unpriced
@@ -72,7 +75,8 @@ properties:
     description: The cost applied to unmet demand
     default: 1e9
     notes: |
-      Currently this only applies to the LCOX appraisal.
+      This is only used when diagnosing an infeasible full-system dispatch optimisation (which is
+      only run in the base year), to identify where demand cannot be met.
   seasonal_utilisation_penalty:
     type: number
     description: Penalty per unit of capacity used within a season
