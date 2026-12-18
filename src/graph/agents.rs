@@ -84,7 +84,10 @@ impl Display for AgentSet {
     }
 }
 
-/// Gets graph nodes for agents with a share of a commodity in the given region and year.
+/// Gets graph nodes for agents with a non-zero share of the external demand for a commodity in the
+/// given region and year.
+///
+/// Agents with a share of zero are excluded, as they only supply their own assets.
 fn get_agent_market_nodes(
     agents: &AgentMap,
     commodity_id: &CommodityID,
@@ -94,7 +97,7 @@ fn get_agent_market_nodes(
     agents
         .values()
         .filter(|agent| {
-            agent.regions.contains(region_id) && agent.is_responsible_for(commodity_id, year)
+            agent.regions.contains(region_id) && agent.has_external_share_of(commodity_id, year)
         })
         .map(|agent| AgentGraphNode::Agent(agent.id.clone(), region_id.clone()))
         .collect()
@@ -126,17 +129,18 @@ fn get_ownable_process_ids<'a>(
 /// Creates an agent-to-agent graph of commodity flows for a given year.
 ///
 /// Each market node is mapped directly to its agent, so an agent is represented by a single node
-/// even when it owns shares of multiple commodities. Any agent with a share of an input commodity
-/// can supply it, unless the agent that could own the process has a share of it, in which case that
-/// agent supplies it alone. Outputs only serve the agent that could own the process. Edges retain
+/// even when it owns shares of multiple commodities. Any agent with a non-zero share of an input
+/// commodity can supply it, unless the agent that could own the process is responsible for it (even
+/// with a share of zero), in which case that agent supplies it alone. Outputs only serve the agent
+/// that could own the process. Edges retain
 /// the process, region, and agent that could own the process (see [`get_ownable_process_ids`]),
 /// for processes operating in the year. Processes with no agent-supplied inputs (e.g. only OTH
 /// flows) use the `Source` node, and those with no outputs the owning agent has a share of use the
 /// `Sink` node.
 ///
 /// An error is returned if an agent other than a portfolio agent could own a process with flows of
-/// more than one commodity it has a share of. Such agents solve each of their markets separately,
-/// so cannot own processes which link them.
+/// more than one commodity it is responsible for. Such agents solve each of their markets
+/// separately, so cannot own processes which link them.
 fn create_agent_graph_for_year(
     processes: &ProcessMap,
     agents: &AgentMap,
@@ -179,10 +183,10 @@ fn create_agent_graph_for_year(
                     process_id = process.id,
                 );
 
-                // Commodities enter a common regional market, so any agent with a share can
-                // supply this process's input. The exception is an input which the owning agent
-                // has a share of: the owner meets all of its own demand for it, so no other agent
-                // supplies it.
+                // Commodities enter a common regional market, so any agent with a non-zero share
+                // can supply this process's input. The exception is an input which the owning agent
+                // is responsible for (even with a share of zero): the owner meets all of its own
+                // demand for it, so no other agent supplies it.
                 let owner = AgentGraphNode::Agent(agent.id.clone(), region_id.clone());
                 let mut inputs: IndexSet<_> = input_flows
                     .iter()

@@ -1,5 +1,5 @@
 //! Code for reading agent commodity portions from a CSV file.
-use super::super::{deserialise_proportion_nonzero, input_err_msg, read_csv, try_insert};
+use super::super::{deserialise_proportion, input_err_msg, read_csv, try_insert};
 use crate::agent::{AgentCommodityPortionsMap, AgentID, AgentMap};
 use crate::commodity::{CommodityMap, CommodityType};
 use crate::id::IDCollection;
@@ -23,8 +23,10 @@ struct AgentCommodityPortionRaw {
     commodity_id: String,
     /// The year(s) the commodity portion applies to.
     years: String,
-    /// The proportion of the commodity production that the agent is responsible for.
-    #[serde(deserialize_with = "deserialise_proportion_nonzero")]
+    /// The proportion of the external demand for the commodity that the agent is responsible for.
+    ///
+    /// A portion of zero means that the agent only meets the demand arising from its own assets.
+    #[serde(deserialize_with = "deserialise_proportion")]
     commodity_portion: Dimensionless,
 }
 

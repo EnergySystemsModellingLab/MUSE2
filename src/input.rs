@@ -113,7 +113,21 @@ pub fn read_toml<T: DeserializeOwned>(file_path: &Path) -> Result<T> {
     Ok(toml_data)
 }
 
-/// Read a Dimensionless float, checking that it is between 0 and 1
+/// Read a Dimensionless float, checking that it is between 0 and 1 (inclusive)
+pub fn deserialise_proportion<'de, D, T>(deserialiser: D) -> Result<T, D::Error>
+where
+    T: UnitType,
+    D: Deserializer<'de>,
+{
+    let value = f64::deserialize(deserialiser)?;
+    if !(0.0..=1.0).contains(&value) {
+        Err(serde::de::Error::custom("Value must be >= 0 and <= 1"))?;
+    }
+
+    Ok(T::new(value))
+}
+
+/// Read a Dimensionless float, checking that it is greater than 0 and less than or equal to 1
 pub fn deserialise_proportion_nonzero<'de, D, T>(deserialiser: D) -> Result<T, D::Error>
 where
     T: UnitType,
@@ -491,25 +505,32 @@ mod tests {
         read_toml::<Record>(&file_path).unwrap_err();
     }
 
-    /// Deserialise value with `deserialise_proportion_nonzero()`
-    fn deserialise_f64(value: f64) -> Result<Dimensionless, ValueError> {
+    #[rstest]
+    #[case(0.0, true, false)]
+    #[case(0.01, true, true)]
+    #[case(0.5, true, true)]
+    #[case(1.0, true, true)]
+    #[case(-1.0, false, false)]
+    #[case(2.0, false, false)]
+    #[case(f64::NAN, false, false)]
+    #[case(f64::INFINITY, false, false)]
+    fn deserialise_proportion_works(
+        #[case] value: f64,
+        #[case] valid: bool,
+        #[case] valid_nonzero: bool,
+    ) {
+        let check = |result: Result<Dimensionless, ValueError>, expected_valid: bool| {
+            if expected_valid {
+                assert_eq!(result, Ok(Dimensionless(value)));
+            } else {
+                result.unwrap_err();
+            }
+        };
+
         let deserialiser: F64Deserializer<ValueError> = value.into_deserializer();
-        deserialise_proportion_nonzero(deserialiser)
-    }
-
-    #[test]
-    fn deserialise_proportion_nonzero_works() {
-        // Valid inputs
-        assert_eq!(deserialise_f64(0.01), Ok(Dimensionless(0.01)));
-        assert_eq!(deserialise_f64(0.5), Ok(Dimensionless(0.5)));
-        assert_eq!(deserialise_f64(1.0), Ok(Dimensionless(1.0)));
-
-        // Invalid inputs
-        deserialise_f64(0.0).unwrap_err();
-        deserialise_f64(-1.0).unwrap_err();
-        deserialise_f64(2.0).unwrap_err();
-        deserialise_f64(f64::NAN).unwrap_err();
-        deserialise_f64(f64::INFINITY).unwrap_err();
+        check(deserialise_proportion(deserialiser), valid);
+        let deserialiser: F64Deserializer<ValueError> = value.into_deserializer();
+        check(deserialise_proportion_nonzero(deserialiser), valid_nonzero);
     }
 
     #[rstest]
