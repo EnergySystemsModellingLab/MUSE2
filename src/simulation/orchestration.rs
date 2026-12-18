@@ -1,7 +1,8 @@
 //! Coordinates agent runs across markets and planning years.
-use super::FlowMap;
 use super::agent::run_agent;
-use super::agent::{AllDemandMap, Selection, update_demand_with_flows, update_demand_with_inputs};
+use super::agent::{
+    AllDemandMap, AllFlowMap, Selection, get_retained_flows, update_demand_with_external_inputs,
+};
 use crate::agent::{Agent, AgentID};
 use crate::asset::AssetRef;
 use crate::commodity::{CommodityID, CommodityMap};
@@ -18,6 +19,7 @@ use context_manager;
 use indexmap::IndexSet;
 use itertools::Itertools;
 use log::debug;
+use std::collections::HashMap;
 
 /// Runs agents for a given agent set, and passes through the shared context needed by
 /// single-agent, cycle, or layered runs.
@@ -52,6 +54,7 @@ pub fn run_agent_set(
             region_id,
             year,
             demand,
+            &AllFlowMap::new(),
             assets,
             prices,
             &IndexSet::new(),
@@ -119,7 +122,8 @@ fn run_layer(
 
 /// Run an agent for all the markets it is responsible for in a region in a given year.
 ///
-/// How the agent handles its markets is up to its agent type.
+/// How the agent handles its markets is up to its agent type. The agent meets its portion of the
+/// external `demand`, adjusted by its `retained_flows` (see [`run_agent`]).
 ///
 /// Returns the assets selected by the agent along with their activities.
 #[allow(clippy::too_many_arguments)]
@@ -129,6 +133,7 @@ pub fn run_agent_region(
     region_id: &RegionID,
     year: u32,
     demand: &AllDemandMap,
+    retained_flows: &AllFlowMap,
     assets: &[AssetRef],
     prices: &Prices,
     excluded_processes: &IndexSet<ProcessID>,
@@ -140,6 +145,7 @@ pub fn run_agent_region(
         region_id,
         year,
         demand,
+        retained_flows,
         assets,
         prices,
         excluded_processes,
@@ -177,11 +183,17 @@ pub fn run_cycle(
         ))
     };
 
-    // First pass: iterate over the agents in order, considering all processes
+    // First pass: iterate over the agents in order, considering all processes. The feedback assets
+    // selected are retained, and set up the demand for the second pass: their consumption of other
+    // agents' commodities adds to the external demand, while their flows of their owner's own
+    // commodities adjust the owner's demand.
     let mut net_demand = demand.clone();
+    let mut second_pass_demand = demand.clone();
+    let mut retained_flows = HashMap::new();
     let mut retained_first_pass = Selection::default();
-    let mut excluded_flows = FlowMap::new();
-    for (agent_id, region_id) in agents {
+    for agent_region in agents {
+        let (agent_id, region_id) = agent_region;
+
         // Select assets for this agent
         debug!("Running {agent_id}|{region_id} selection pass 1");
         let selection = run_agent_region(
@@ -190,6 +202,7 @@ pub fn run_cycle(
             region_id,
             year,
             &net_demand,
+            &AllFlowMap::new(),
             assets,
             prices,
             &IndexSet::new(),
@@ -203,35 +216,29 @@ pub fn run_cycle(
             continue;
         }
 
-        let mut retained = selection.clone();
-        retained.retain(is_feedback_asset);
-        retained_first_pass.extend(retained);
-
-        // Determine the flows of the newly selected assets
-        let flows = selection.flow_map();
-
         // Update demand map with flows from newly selected assets
-        for ((asset, commodity_id, time_slice), flow) in &flows {
-            if is_feedback_asset(asset) {
-                excluded_flows
-                    .entry((asset.clone(), commodity_id.clone(), time_slice.clone()))
-                    .and_modify(|stored_flow| *stored_flow += *flow)
-                    .or_insert(*flow);
-            }
-        }
-        update_demand_with_inputs(&mut net_demand, &flows, &selection.assets);
+        let flows = selection.flow_map();
+        update_demand_with_external_inputs(model, year, &mut net_demand, &flows, &selection.assets);
+
+        // Retain the feedback assets and set up demand for the second pass from their flows
+        let mut retained = selection;
+        retained.retain(is_feedback_asset);
+        update_demand_with_external_inputs(
+            model,
+            year,
+            &mut second_pass_demand,
+            &flows,
+            &retained.assets,
+        );
+        retained_flows.insert(agent_region, get_retained_flows(&flows, &retained.assets));
+        retained_first_pass.extend(retained);
     }
 
-    // Second pass: iterate over the agents in the same order, excluding feedback processes, with
-    // demand updated to account for the flows of feedback assets retained from the first pass
-    let mut net_demand = demand.clone();
-    update_demand_with_flows(
-        &mut net_demand,
-        &excluded_flows,
-        &retained_first_pass.assets,
-    );
+    // Second pass: iterate over the agents in the same order, excluding feedback processes
+    let mut net_demand = second_pass_demand;
     let mut second_pass = Selection::default();
-    for (agent_id, region_id) in agents {
+    for agent_region in agents {
+        let (agent_id, region_id) = agent_region;
         let excluded_processes: IndexSet<ProcessID> = feedback_processes
             .iter()
             .filter_map(|(p, r, a)| (r == region_id && a == agent_id).then_some(p.clone()))
@@ -245,6 +252,7 @@ pub fn run_cycle(
             region_id,
             year,
             &net_demand,
+            &retained_flows.remove(agent_region).unwrap_or_default(),
             assets,
             prices,
             &excluded_processes,
@@ -258,11 +266,9 @@ pub fn run_cycle(
             continue;
         }
 
-        // Determine the flows of the newly selected assets
-        let flows = selection.flow_map();
-
         // Update demand map with flows from newly selected assets
-        update_demand_with_inputs(&mut net_demand, &flows, &selection.assets);
+        let flows = selection.flow_map();
+        update_demand_with_external_inputs(model, year, &mut net_demand, &flows, &selection.assets);
         second_pass.extend(selection);
     }
 
@@ -345,7 +351,7 @@ pub fn run_year(
         let flows = selection.flow_map();
 
         // Update demand map with flows from newly selected assets
-        update_demand_with_inputs(&mut net_demand, &flows, &selection.assets);
+        update_demand_with_external_inputs(model, year, &mut net_demand, &flows, &selection.assets);
 
         // Add the selected assets to the list of all selected assets
         all_selected.extend(selection);

@@ -94,10 +94,7 @@ fn get_agent_market_nodes(
     agents
         .values()
         .filter(|agent| {
-            agent.regions.contains(region_id)
-                && agent
-                    .commodity_portions
-                    .contains_key(&(commodity_id.clone(), year))
+            agent.regions.contains(region_id) && agent.is_responsible_for(commodity_id, year)
         })
         .map(|agent| AgentGraphNode::Agent(agent.id.clone(), region_id.clone()))
         .collect()
@@ -130,7 +127,8 @@ fn get_ownable_process_ids<'a>(
 ///
 /// Each market node is mapped directly to its agent, so an agent is represented by a single node
 /// even when it owns shares of multiple commodities. Any agent with a share of an input commodity
-/// can supply it, whereas outputs only serve the agent that could own the process. Edges retain
+/// can supply it, unless the agent that could own the process has a share of it, in which case that
+/// agent supplies it alone. Outputs only serve the agent that could own the process. Edges retain
 /// the process, region, and agent that could own the process (see [`get_ownable_process_ids`]),
 /// for processes operating in the year. Processes with no agent-supplied inputs (e.g. only OTH
 /// flows) use the `Source` node, and those with no outputs the owning agent has a share of use the
@@ -169,11 +167,7 @@ fn create_agent_graph_for_year(
                 let num_owned_flows = input_flows
                     .iter()
                     .chain(&output_flows)
-                    .filter(|flow| {
-                        agent
-                            .commodity_portions
-                            .contains_key(&(flow.commodity.id.clone(), year))
-                    })
+                    .filter(|flow| agent.is_responsible_for(&flow.commodity.id, year))
                     .count();
                 ensure!(
                     agent.agent_type == AgentType::Portfolio || num_owned_flows <= 1,
@@ -186,25 +180,27 @@ fn create_agent_graph_for_year(
                 );
 
                 // Commodities enter a common regional market, so any agent with a share can
-                // supply this process's input.
+                // supply this process's input. The exception is an input which the owning agent
+                // has a share of: the owner meets all of its own demand for it, so no other agent
+                // supplies it.
+                let owner = AgentGraphNode::Agent(agent.id.clone(), region_id.clone());
                 let mut inputs: IndexSet<_> = input_flows
                     .iter()
                     .flat_map(|flow| {
-                        get_agent_market_nodes(agents, &flow.commodity.id, region_id, year)
+                        if agent.is_responsible_for(&flow.commodity.id, year) {
+                            vec![owner.clone()]
+                        } else {
+                            get_agent_market_nodes(agents, &flow.commodity.id, region_id, year)
+                        }
                     })
                     .collect();
 
                 // Outputs only serve the demand portion of the owning agent. Outputs of commodities
                 // the owner has no share of serve no agent. Keep each output's primary/secondary
                 // status. Duplicates (e.g. several secondary outputs) collapse into one entry.
-                let owner = AgentGraphNode::Agent(agent.id.clone(), region_id.clone());
                 let mut outputs: IndexSet<_> = output_flows
                     .iter()
-                    .filter(|flow| {
-                        agent
-                            .commodity_portions
-                            .contains_key(&(flow.commodity.id.clone(), year))
-                    })
+                    .filter(|flow| agent.is_responsible_for(&flow.commodity.id, year))
                     .map(|flow| {
                         let is_primary =
                             process.primary_output.as_ref() == Some(&flow.commodity.id);
@@ -221,17 +217,18 @@ fn create_agent_graph_for_year(
                 }
 
                 // Create edges from all inputs to all outputs. Edges from an agent to itself are
-                // skipped.
+                // skipped, but the agent's node is still added, so that the agent is solved even
+                // if it has no edges to other agents.
                 for (input, (output, is_primary)) in iproduct!(inputs, outputs) {
-                    if input == output {
-                        continue;
-                    }
                     let source_node_index = *node_index
                         .entry(input.clone())
                         .or_insert_with(|| graph.add_node(input.clone()));
                     let target_node_index = *node_index
                         .entry(output.clone())
                         .or_insert_with(|| graph.add_node(output.clone()));
+                    if source_node_index == target_node_index {
+                        continue;
+                    }
 
                     let edge_kind: fn(ProcessID, RegionID, AgentID) -> AgentGraphEdge =
                         if is_primary {

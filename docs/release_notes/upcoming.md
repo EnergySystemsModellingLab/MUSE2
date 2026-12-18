@@ -35,6 +35,9 @@
   is raised if existing assets cannot meet base-year demand. Base-year results may therefore differ
   from previous versions. A warning is now logged for any existing capacity that is mothballed in
   the base year
+- An agent's commodity portion is now its share of the *external* demand for a commodity. An agent
+  with a portion of a commodity is responsible for meeting all of the demand for that commodity
+  from its own assets, rather than only its portion of it.
 - Competitive and population agents can no longer own processes which link their markets, i.e.
   processes with flows of more than one commodity which the agent is responsible for (such as a
   process consuming one of the agent's commodities to produce another). Use a portfolio agent for
