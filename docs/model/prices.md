@@ -15,6 +15,8 @@ commodity.
 active assets.
 - **`full`**: Prices are set to the full cost (marginal cost + annual fixed/capital costs) of the
 highest-cost active asset producing the commodity.
+- **`full_average`**: Prices are set to the output-weighted average full cost across all active
+assets. This is the default for SVD and SED commodities.
 - **`unpriced`**: No prices are calculated for the commodity. This is mandatory for all OTH
 (Other)-type commodities.
 
@@ -104,22 +106,23 @@ limits are used as weights.
 Prices are calculated sequentially starting from upstream commodities (e.g. raw fuels) and moving
 downstream to intermediate energy carriers and final service demands.
 
-This sequence is the **reverse** of the investment order. This ensures that the prices of input
-commodities (from upstream markets) are calculated and known before they are consumed as inputs by
-downstream processes evaluating marginal or full cost pricing. For details of how this order is
-determined, see [Commodity Graphs](./commodity_graphs.md#investment-and-price-order).
+This order is determined from the commodity graph, which puts markets in order from downstream to
+upstream; prices are calculated in the **reverse** of this order. This ensures that the prices of
+input commodities (from upstream markets) are calculated and known before they are consumed as
+inputs by downstream processes evaluating marginal or full cost pricing. For details of how this
+order is determined, see [Commodity Graphs](./commodity_graphs.md#investment-and-price-order).
 
 ## Circularities
 
-Within a [circularity][graph-circularities], markets are priced in the reverse of their investment
-order. As with investment, some processes need the price of an input that hasn't been calculated
+Within a [circularity][graph-circularities], markets are priced in the reverse of the order chosen
+for them. As with investment, some processes need the price of an input that hasn't been calculated
 yet: these are exactly the [feedback processes][graph-circularities]. For these inputs, MUSE2 uses
 the price from the previous milestone year (or the previous
 [ironing-out loop][framework-overview] iteration, if enabled) as an estimate. If there is no
 previous price (e.g. in the first year), zero is used.
 
-In the [example model][graph-example], hydrogen is invested in before electricity, so prices are
-calculated in this order:
+In the [example model][graph-example], hydrogen comes before electricity in the market order, so
+prices are calculated in this order:
 
 1. **Electricity** is priced first. The hydrogen turbine (H2YGEN) is a feedback process, and the
    price of hydrogen hasn't been calculated yet, so the previous price of hydrogen is used for its

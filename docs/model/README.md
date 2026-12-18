@@ -66,16 +66,18 @@ Assets whose scheduled decommissioning year has been reached are removed from th
 ### 2. Agent investment
 
 Agents select assets to meet commodity demand for the current MSY. In the base year, only existing
-assets are available; in later years agents also consider candidate assets. Investment decisions
-follow a pre-computed **investment order** derived from the topology of the
-[commodity graph][commodity-graphs]: markets are processed deepest-first (most downstream to most
-upstream), grouped into **layers** of independent markets at the same depth. For each market, each
-responsible agent selects assets using the algorithm for its [agent type][agents]. See
-[Investment][investment] for full details.
+assets are available; in later years agents also consider candidate assets. Agents are run in a
+pre-computed **investment order**, derived from a graph of which agents (in each region) supply
+commodities to which others, based on the processes that each agent could own. Agents are run from
+the most downstream to the most upstream, so that the demand an agent's assets create for other
+agents' commodities is known before those agents are run. Agents that do not depend on one another
+are grouped into **layers** and run in parallel. Each agent selects assets for all of its markets in
+a region using the algorithm for its [agent type][agents]. See [Investment][investment] for full
+details.
 
 Each agent returns its selected assets and their activities. MUSE2 derives commodity flows from
-those activities and updates net demand as it processes the investment order, so input flows create
-demand for upstream markets without a separate system-dispatch solve.
+those activities and updates net demand as it works through the investment order, so input flows
+create demand for upstream agents without a separate system-dispatch solve.
 
 ### 3. Mothballing and decommissioning
 
@@ -99,6 +101,5 @@ the next MSY's investment.
 
 [investment]: ./investment.md
 [agents]: ./agents.md
-[commodity-graphs]: ./commodity_graphs.md
 [dispatch-optimisation]: ./dispatch_optimisation.md
 [model-toml]: ../file_formats/input_files.md#model-parameters-modeltoml
