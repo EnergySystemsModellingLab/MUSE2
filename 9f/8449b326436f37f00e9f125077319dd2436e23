@@ -1,0 +1,18 @@
+tests/data/simple_tranche_size/asset_capacities.csv
+  h_e76403a1cd4bf1 5,11
+tests/data/simple_tranche_size/commodity_flows.csv
+  h_e76403a1cd4bf1 83,96,101-103,107-109,119-121,140-142,826-833,858-865
+tests/data/simple_tranche_size/commodity_prices.csv
+  h_e76403a1cd4bf1 34-39,42-49,130-177
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9f8449b326436f37f00e9f125077319dd2436e23",
+  "prompts": {},
+  "humans": {
+    "h_e76403a1cd4bf1": {
+      "author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    }
+  }
+}
