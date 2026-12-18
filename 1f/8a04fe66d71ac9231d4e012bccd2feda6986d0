@@ -1,0 +1,30 @@
+docs/model/agents.md
+  h_e76403a1cd4bf1 31
+  s_1b3c75449d3dc5::t_10ab7decf09352 26-27
+  s_1b3c75449d3dc5::t_6009009861da0e 28-30
+docs/model/dispatch_optimisation.md
+  s_1b3c75449d3dc5::t_0004e44653451b 154-157,162-163
+docs/model/README.md
+  s_1b3c75449d3dc5::t_ed497e9303ed36 69-76,79-80
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1f8a04fe66d71ac9231d4e012bccd2feda6986d0",
+  "prompts": {},
+  "humans": {
+    "h_e76403a1cd4bf1": {
+      "author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    }
+  },
+  "sessions": {
+    "s_1b3c75449d3dc5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "97f7d262-dfd6-421f-afc5-d064f9becff9",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Tom Bland <tom_bland@hotmail.co.uk>"
+    }
+  }
+}
