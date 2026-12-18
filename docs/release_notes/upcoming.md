@@ -7,13 +7,16 @@
  with `price_cycle_iterations` in `model.toml` (default: 1)
 - Circular commodity dependencies are now handled with a two-pass investment algorithm ([#1557])
 - Agents now have an agent type, set with the new optional `agent_type` column in `agents.csv`. The
-  new `portfolio` agent type selects assets for each market by solving a single optimisation,
-  rather than appraising options one at a time ([#1574])
+  new `portfolio` agent type selects assets for all of its markets in a region by solving a single
+  optimisation, rather than appraising options one at a time ([#1574])
 - A new `population` agent type represents a population of discrete entities with identical needs,
   such as households, and selects assets in merit order ([#1603])
 - The `portfolio` agent type now handles discrete capacities (from `tranche_size` in `processes.csv`
   or `num_tranches` in `assets.csv`) properly, using integer variables in its optimisation rather than
   rounding capacities up afterwards. This can make the optimisation slower ([#1619])
+- A negligible cost per unit of capacity is added in the `portfolio` agent optimisation, so that
+  agents don't retain capacity they don't need when it has no fixed costs. It can be configured with
+  `capacity_epsilon_cost` in `model.toml` (default: 1e-6)
 
 ## Breaking changes
 

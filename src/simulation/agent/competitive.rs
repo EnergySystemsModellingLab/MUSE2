@@ -18,7 +18,8 @@ use crate::region::RegionID;
 use crate::simulation::ActivityMap;
 use crate::simulation::agent::{
     AllDemandMap, AllFlowMap, AssetOptions, DemandMap, Selection, get_agent_markets,
-    get_demand_portion_for_market, get_market_asset_options, subtract_retained_flows,
+    get_demand_portion_for_market, get_market_asset_options, ignore_surplus,
+    subtract_retained_flows,
 };
 use crate::simulation::prices::Prices;
 use crate::time_slice::TimeSliceSelection;
@@ -75,7 +76,7 @@ pub fn run_agent(
     mut debug_writer: Option<&mut DebugDataWriter>,
 ) -> Result<Selection> {
     let mut agent_selection = Selection::default();
-    for (commodity_id, commodity_portion) in get_agent_markets(model, agent, region_id, year) {
+    for (commodity_id, commodity_portion) in get_agent_markets(agent, year) {
         debug!(
             "Running agent '{}' in market '{commodity_id}|{region_id}'",
             agent.id
@@ -89,6 +90,7 @@ pub fn run_agent(
             commodity_portion,
         );
         subtract_retained_flows(&mut market_demand, retained_flows, commodity, region_id);
+        ignore_surplus(&mut market_demand);
         let options = get_market_asset_options(
             model,
             agent,

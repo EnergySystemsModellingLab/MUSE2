@@ -230,7 +230,10 @@ pub fn run_cycle(
             &flows,
             &retained.assets,
         );
-        retained_flows.insert(agent_region, get_retained_flows(&flows, &retained.assets));
+        retained_flows.insert(
+            agent_region,
+            get_retained_flows(&model.agents[agent_id], year, &flows, &retained.assets),
+        );
         retained_first_pass.extend(retained);
     }
 
