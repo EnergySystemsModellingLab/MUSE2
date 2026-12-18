@@ -269,7 +269,7 @@ When reading these graphs, note that:
 [prices]: ./prices.md
 [topological sort]: https://en.wikipedia.org/wiki/Topological_sorting
 [demand-propagation]: ./investment.md#activity-derived-demand-propagation
-[order-scc]: ../api/muse2/graph/investment/fn.order_scc.html
+[order-scc]: ../api/muse2/graph/markets/fn.order_scc.html
 [investment-circularities]: ./investment.md#circularities
 [pricing-circularities]: ./prices.md#circularities
 [log level]: ../user_guide.md#setting-the-log-level
