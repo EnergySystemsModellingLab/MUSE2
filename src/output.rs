@@ -18,6 +18,7 @@ use std::collections::HashMap;
 use std::collections::hash_map::Entry;
 use std::fs::{self, File, OpenOptions};
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 
 pub mod metadata;
 use metadata::write_metadata;
@@ -494,7 +495,8 @@ pub struct DataWriter {
     asset_capacities: csv::Writer<File>,
     flows: csv::Writer<File>,
     prices: csv::Writer<File>,
-    debug: Option<DebugDataWriter>,
+    /// Behind a mutex so that agents run in parallel can share it
+    debug: Option<Mutex<DebugDataWriter>>,
 }
 
 impl DataWriter {
@@ -515,7 +517,7 @@ impl DataWriter {
 
         let debug_writer = if save_debug_info {
             // Create debug CSV files
-            Some(DebugDataWriter::create(output_path)?)
+            Some(Mutex::new(DebugDataWriter::create(output_path)?))
         } else {
             None
         };
@@ -536,7 +538,7 @@ impl DataWriter {
         run_description: &str,
         solution: &Solution,
     ) -> Result<()> {
-        if let Some(wtr) = &mut self.debug {
+        if let Some(wtr) = self.debug_writer() {
             wtr.write_dispatch_debug_info(milestone_year, run_description, solution)?;
         }
 
@@ -545,7 +547,17 @@ impl DataWriter {
 
     /// Get the debug writer, if debug output is enabled.
     pub fn debug_writer(&mut self) -> Option<&mut DebugDataWriter> {
-        self.debug.as_mut()
+        self.debug
+            .as_mut()
+            .map(|wtr| wtr.get_mut().expect("Debug writer mutex poisoned"))
+    }
+
+    /// Get the debug writer for sharing between threads, if debug output is enabled.
+    ///
+    /// The lock should be held for the whole of each write, so that the rows written by one call
+    /// are kept together in the output files.
+    pub fn shared_debug_writer(&self) -> Option<&Mutex<DebugDataWriter>> {
+        self.debug.as_ref()
     }
 
     /// Append newly commissioned asset definitions to the assets CSV file
@@ -616,7 +628,7 @@ impl DataWriter {
         self.asset_capacities.flush()?;
         self.flows.flush()?;
         self.prices.flush()?;
-        if let Some(wtr) = &mut self.debug {
+        if let Some(wtr) = self.debug_writer() {
             wtr.flush()?;
         }
 
@@ -625,14 +637,14 @@ impl DataWriter {
 
     /// Add context to the debug writer
     pub fn set_debug_context(&mut self, context: String) {
-        if let Some(wtr) = &mut self.debug {
+        if let Some(wtr) = self.debug_writer() {
             wtr.context = Some(context);
         }
     }
 
     /// Clear context from the debug writer
     pub fn clear_debug_context(&mut self) {
-        if let Some(wtr) = &mut self.debug {
+        if let Some(wtr) = self.debug_writer() {
             wtr.context = None;
         }
     }

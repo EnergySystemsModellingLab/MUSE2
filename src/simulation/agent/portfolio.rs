@@ -19,7 +19,7 @@ use anyhow::{Context, Result, ensure};
 use indexmap::{IndexMap, IndexSet};
 use itertools::{Itertools, chain};
 use log::debug;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 mod constraints;
 mod optimisation;
@@ -63,7 +63,7 @@ pub fn run_agent(
     assets: &[AssetRef],
     prices: &Prices,
     excluded_processes: &IndexSet<ProcessID>,
-    debug_writer: Option<&mut DebugDataWriter>,
+    debug_writer: Option<&Mutex<DebugDataWriter>>,
 ) -> Result<Selection> {
     let mut markets = IndexMap::new();
     let mut options = AssetOptions::default();
@@ -136,7 +136,7 @@ fn run_markets(
     options: &AssetOptions,
     prices: &Prices,
     year: u32,
-    writer: Option<&mut DebugDataWriter>,
+    writer: Option<&Mutex<DebugDataWriter>>,
 ) -> Result<Selection> {
     let assets = chain!(
         options.existing.iter().cloned(),
@@ -186,7 +186,12 @@ fn run_markets(
 
     // Write optimisation results
     if let Some(writer) = writer {
-        write_debug_info(writer, year, &format!("{region_id} {agent_id}"), &results)?;
+        write_debug_info(
+            &mut writer.lock().unwrap(),
+            year,
+            &format!("{region_id} {agent_id}"),
+            &results,
+        )?;
     }
 
     // Assemble assets from optimisation result
@@ -274,7 +279,7 @@ mod tests {
             .collect();
 
         let dir = tempdir().unwrap();
-        let mut writer = DataWriter::create(dir.path(), dir.path(), false).unwrap();
+        let writer = DataWriter::create(dir.path(), dir.path(), false).unwrap();
         let markets = IndexMap::from([(commodity.id.clone(), demand)]);
         let result = run_markets(
             &model,
@@ -284,7 +289,7 @@ mod tests {
             &options,
             &Prices::default(),
             year,
-            writer.debug_writer(),
+            writer.shared_debug_writer(),
         );
         (existing, result)
     }

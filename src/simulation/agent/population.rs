@@ -32,7 +32,7 @@ use optimisation::perform_optimisation;
 use output::write_debug_info;
 use rayon::prelude::*;
 use std::collections::HashMap;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 /// Run the population algorithm for an agent in a region, for all the markets it is responsible
 /// for.
@@ -69,7 +69,7 @@ pub fn run_agent(
     assets: &[AssetRef],
     prices: &Prices,
     excluded_processes: &IndexSet<ProcessID>,
-    mut debug_writer: Option<&mut DebugDataWriter>,
+    debug_writer: Option<&Mutex<DebugDataWriter>>,
 ) -> Result<Selection> {
     let mut agent_selection = Selection::default();
     for (commodity_id, commodity_portion) in get_agent_markets(agent, year) {
@@ -105,7 +105,7 @@ pub fn run_agent(
             &options,
             prices,
             year,
-            debug_writer.as_deref_mut(),
+            debug_writer,
         )?;
         agent_selection.extend(selection);
     }
@@ -142,7 +142,7 @@ fn run_market(
     options: &AssetOptions,
     prices: &Prices,
     year: u32,
-    debug_writer: Option<&mut DebugDataWriter>,
+    debug_writer: Option<&Mutex<DebugDataWriter>>,
 ) -> Result<Selection> {
     // Existing assets retain their current capacity as the maximum retention amount. All capacities
     // are continuous, as population agents cannot have discrete capacities (checked on input).
@@ -215,7 +215,7 @@ pub fn select_best_assets(
     prices: &Prices,
     demand: &DemandMap,
     year: u32,
-    debug_writer: Option<&mut DebugDataWriter>,
+    debug_writer: Option<&Mutex<DebugDataWriter>>,
 ) -> Result<Selection> {
     let tolerance = model.parameters.remaining_demand_absolute_tolerance;
     let mut remaining_demand = demand.clone();
@@ -236,7 +236,7 @@ pub fn select_best_assets(
         // Write the complete appraisal set once rather than repeating it after each selection.
         let run_description = format!("{} {} {}", commodity.id, region_id, agent.id);
         write_debug_info(
-            writer,
+            &mut writer.lock().unwrap(),
             year,
             &run_description,
             &option_appraisals,

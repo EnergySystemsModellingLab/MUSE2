@@ -8,7 +8,7 @@ use crate::asset::AssetRef;
 use crate::commodity::{CommodityID, CommodityMap};
 use crate::graph::agents::{AgentRegion, AgentSet};
 use crate::model::Model;
-use crate::output::DataWriter;
+use crate::output::{DataWriter, DebugDataWriter};
 use crate::process::ProcessID;
 use crate::region::RegionID;
 use crate::simulation::prices::Prices;
@@ -19,7 +19,9 @@ use context_manager;
 use indexmap::IndexSet;
 use itertools::Itertools;
 use log::debug;
+use rayon::prelude::*;
 use std::collections::HashMap;
+use std::sync::Mutex;
 
 /// Runs agents for a given agent set, and passes through the shared context needed by
 /// single-agent, cycle, or layered runs.
@@ -32,7 +34,7 @@ use std::collections::HashMap;
 /// * `demand` – Net demand profiles available to all markets before selection.
 /// * `assets` – Assets available to agents in this agent set.
 /// * `prices` – Commodity price assumptions to use when valuing investments.
-/// * `writer` – Data sink used to log optimisation artefacts.
+/// * `debug_writer` – Optional debug writer, shared between agent sets run in parallel.
 ///
 /// # Returns
 ///
@@ -45,7 +47,7 @@ pub fn run_agent_set(
     demand: &AllDemandMap,
     assets: &[AssetRef],
     prices: &Prices,
-    writer: &mut DataWriter,
+    debug_writer: Option<&Mutex<DebugDataWriter>>,
 ) -> Result<Selection> {
     match agent_set {
         AgentSet::Single((agent_id, region_id)) => run_agent_region(
@@ -58,7 +60,7 @@ pub fn run_agent_set(
             assets,
             prices,
             &IndexSet::new(),
-            writer,
+            debug_writer,
         ),
         AgentSet::Cycle {
             agents,
@@ -81,7 +83,7 @@ pub fn run_agent_set(
                 demand,
                 assets,
                 prices,
-                writer,
+                debug_writer,
             )
             .with_context(|| {
                 format!(
@@ -94,7 +96,15 @@ pub fn run_agent_set(
         }
         AgentSet::Layer(agent_sets) => {
             debug!("Starting agent runs for layer '{agent_set}'");
-            let selection = run_layer(agent_sets, model, year, demand, assets, prices, writer)?;
+            let selection = run_layer(
+                agent_sets,
+                model,
+                year,
+                demand,
+                assets,
+                prices,
+                debug_writer,
+            )?;
             debug!("Completed agent runs for layer '{agent_set}'");
             Ok(selection)
         }
@@ -102,7 +112,11 @@ pub fn run_agent_set(
 }
 
 /// Runs each agent set in a layer. The agent sets are independent of one another, so they all see
-/// the same demand.
+/// the same demand and are run in parallel.
+///
+/// The results are combined in the order of `agent_sets`, regardless of the order in which the runs
+/// finish, so that the selection (and hence the IDs of commissioned assets) is deterministic. For the
+/// same reason, if more than one run fails, the error from the first in order is returned.
 fn run_layer(
     agent_sets: &[AgentSet],
     model: &Model,
@@ -110,12 +124,20 @@ fn run_layer(
     demand: &AllDemandMap,
     assets: &[AssetRef],
     prices: &Prices,
-    writer: &mut DataWriter,
+    debug_writer: Option<&Mutex<DebugDataWriter>>,
 ) -> Result<Selection> {
+    // NB: Collecting into a `Vec<Result<_>>` rather than a `Result<Vec<_>>`, as the latter would
+    // return whichever error happened to occur first
+    let selections: Vec<Result<Selection>> = agent_sets
+        .par_iter()
+        .map(|agent_set| {
+            run_agent_set(agent_set, model, year, demand, assets, prices, debug_writer)
+        })
+        .collect();
+
     let mut layer_selection = Selection::default();
-    for agent_set in agent_sets {
-        let selection = run_agent_set(agent_set, model, year, demand, assets, prices, writer)?;
-        layer_selection.extend(selection);
+    for selection in selections {
+        layer_selection.extend(selection?);
     }
     Ok(layer_selection)
 }
@@ -137,7 +159,7 @@ pub fn run_agent_region(
     assets: &[AssetRef],
     prices: &Prices,
     excluded_processes: &IndexSet<ProcessID>,
-    writer: &mut DataWriter,
+    debug_writer: Option<&Mutex<DebugDataWriter>>,
 ) -> Result<Selection> {
     run_agent(
         model,
@@ -149,7 +171,7 @@ pub fn run_agent_region(
         assets,
         prices,
         excluded_processes,
-        writer.debug_writer(),
+        debug_writer,
     )
 }
 
@@ -170,7 +192,7 @@ pub fn run_cycle(
     demand: &AllDemandMap,
     assets: &[AssetRef],
     prices: &Prices,
-    writer: &mut DataWriter,
+    debug_writer: Option<&Mutex<DebugDataWriter>>,
 ) -> Result<Selection> {
     let is_feedback_asset = |asset: &AssetRef| {
         feedback_processes.contains(&(
@@ -206,7 +228,7 @@ pub fn run_cycle(
             assets,
             prices,
             &IndexSet::new(),
-            writer,
+            debug_writer,
         )?;
         debug!("Completed {agent_id}|{region_id} selection pass 1");
 
@@ -259,7 +281,7 @@ pub fn run_cycle(
             assets,
             prices,
             &excluded_processes,
-            writer,
+            debug_writer,
         )?;
         debug!("Completed {agent_id}|{region_id} selection pass 2");
 
@@ -340,9 +362,18 @@ pub fn run_year(
     );
 
     // Iterate over agent sets in the agent order for this year
+    let debug_writer = writer.shared_debug_writer();
     for agent_set in agent_order {
         // Select assets for this agent set
-        let selection = run_agent_set(agent_set, model, year, &net_demand, assets, prices, writer)?;
+        let selection = run_agent_set(
+            agent_set,
+            model,
+            year,
+            &net_demand,
+            assets,
+            prices,
+            debug_writer,
+        )?;
 
         // If no assets have been selected, move on
         if selection.is_empty() {

@@ -34,10 +34,11 @@ run_example() {
 }
 
 for example in $examples; do
-    # We only need debug files for the simple model
+    # We only need debug files for the simple model. These are checked by the regression tests,
+    # so the model is run single-threaded to write them in a deterministic order.
     unset extra_args
     if [ "$example" = simple ]; then
-        extra_args=--debug-model
+        extra_args="--debug-model --threads 1"
     fi
 
     run_example "$example" $extra_args
