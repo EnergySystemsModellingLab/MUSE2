@@ -1,4 +1,4 @@
-//! Benchmark for the competitive algorithm [`run_agent`], which is responsible for iteratively
+//! Benchmark for the competitive algorithm [`run_market`], which is responsible for iteratively
 //! choosing the best assets (from among existing and candidate assets) to meet demand for a given
 //! commodity/region market during agent investment.
 use criterion::{BatchSize, BenchmarkId, Criterion, criterion_group, criterion_main};
@@ -8,14 +8,11 @@ use muse2::input::load_model;
 use muse2::model::Model;
 use muse2::output::DataWriter;
 use muse2::process::{Process, ProcessID};
-use muse2::simulation::agent::AssetOptions;
-use muse2::simulation::agent::competitive::run_agent;
+use muse2::simulation::agent::competitive::run_market;
+use muse2::simulation::agent::{AssetOptions, collect_agent_limits, get_demand_portion_for_market};
 use muse2::simulation::candidate_assets_for_next_year;
 use muse2::simulation::dispatch::DispatchRun;
-use muse2::simulation::orchestration::{
-    collect_agent_limits, collect_preset_demands_for_year, get_demand_portion_for_market,
-    get_responsible_agents,
-};
+use muse2::simulation::orchestration::{collect_preset_demands_for_year, get_responsible_agents};
 use muse2::simulation::prices::{Prices, calculate_prices_from_solutions};
 use rayon::ThreadPoolBuilder;
 use std::hint::black_box;
@@ -34,7 +31,7 @@ const YEAR: u32 = 2030;
 /// representative, non-trivial case for asset selection.
 const COMMODITY_ID: &str = "TPASKM";
 /// The numbers of competing candidate technologies to benchmark, stepped in fives, to see how
-/// [`run_agent`] scales with the size of the search space. Values are zero-padded to
+/// [`run_market`] scales with the size of the search space. Values are zero-padded to
 /// two digits when used as benchmark IDs so that names sort correctly on the filesystem
 /// (e.g. `05` before `10` rather than `10` before `5`).
 const N_TECHNOLOGIES: &[usize] = &[1, 5, 10, 15, 20];
@@ -119,7 +116,7 @@ fn calculate_seed_prices(
 }
 
 /// Build `n` synthetic candidate processes, based on cycling through `templates`, so that we can
-/// benchmark how [`run_agent`] scales with the number of competing technologies.
+/// benchmark how [`run_market`] scales with the number of competing technologies.
 ///
 /// Each synthetic process is a copy of one of `templates`, but given a unique ID so that it is
 /// treated as a distinct candidate technology.
@@ -135,7 +132,7 @@ fn build_synthetic_processes(templates: &[Arc<Process>], n: usize) -> Vec<Arc<Pr
         .collect()
 }
 
-/// Benchmark [`run_agent`] using inputs derived from the `two_outputs` example model,
+/// Benchmark [`run_market`] using inputs derived from the `two_outputs` example model,
 /// scaling the number of competing candidate technologies over `N_TECHNOLOGIES_RANGE`.
 ///
 /// Two groups are run:
@@ -176,8 +173,8 @@ fn criterion_benchmark(c: &mut Criterion) {
         .cloned()
         .collect();
 
-    // Single-thread pool used to run `run_agent` sequentially for comparison.
-    // Because `run_agent` uses `par_iter` internally, installing this pool makes it
+    // Single-thread pool used to run `run_market` sequentially for comparison.
+    // Because `run_market` uses `par_iter` internally, installing this pool makes it
     // degenerate to serial execution while keeping all other code paths identical.
     let sequential_pool = ThreadPoolBuilder::new()
         .num_threads(1)
@@ -226,7 +223,7 @@ fn criterion_benchmark(c: &mut Criterion) {
                         || demand.clone(),
                         |demand| {
                             let mut run = || {
-                                run_agent(
+                                run_market(
                                     black_box(&model),
                                     black_box(&agent),
                                     black_box(commodity),
@@ -237,7 +234,7 @@ fn criterion_benchmark(c: &mut Criterion) {
                                     black_box(YEAR),
                                     writer.debug_writer(),
                                 )
-                                .expect("run_agent failed")
+                                .expect("run_market failed")
                             };
                             if *use_parallel {
                                 run()

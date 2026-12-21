@@ -1,17 +1,19 @@
 //! Code for running agent optimisations.
+use super::market::MarketSet;
 use super::{ActivityMap, FlowMap, create_flow_map};
 use crate::agent::{Agent, AgentType};
-use crate::asset::{AssetPool, AssetRef};
+use crate::asset::{AssetIterator, AssetPool, AssetRef};
 use crate::commodity::{Commodity, CommodityID};
 use crate::model::Model;
 use crate::output::DebugDataWriter;
 use crate::process::{Process, ProcessID};
 use crate::region::RegionID;
 use crate::simulation::prices::Prices;
-use crate::time_slice::TimeSliceSelection;
-use crate::units::{Capacity, Flow};
+use crate::time_slice::{TimeSliceInfo, TimeSliceSelection};
+use crate::units::{Capacity, Dimensionless, Flow};
 use anyhow::Result;
-use indexmap::IndexMap;
+use indexmap::{IndexMap, IndexSet};
+use itertools::Itertools;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -146,17 +148,35 @@ pub struct AssetOptions {
 /// Demand for a given combination of commodity, region and time-slice selection
 pub type AllDemandMap = IndexMap<(CommodityID, RegionID, TimeSliceSelection), Flow>;
 
-/// Run the algorithm selected by the agent's type.
+/// Run the agent in a region and year, for all the markets it is responsible for.
+///
+/// The algorithm selected by the agent's type decides how the agent's markets are handled.
+///
+/// # Arguments
+///
+/// * `model` - The model
+/// * `agent` - The agent selecting assets
+/// * `region_id` - The region
+/// * `year` - Milestone year being solved
+/// * `demand` - Net demand profiles available to all markets
+/// * `assets` - Assets available to agents
+/// * `prices` - Commodity prices from the previous ironing-out iteration or seed dispatch
+/// * `excluded_processes` - Processes which must not be selected
+/// * `debug_writer` - Optional debug writer
+///
+/// # Returns
+///
+/// The assets selected by the agent along with their activities, or an error.
 #[allow(clippy::too_many_arguments)]
 pub fn run_agent(
     model: &Model,
     agent: &Agent,
-    commodity: &Commodity,
     region_id: &RegionID,
-    demand: &DemandMap,
-    options: &AssetOptions,
-    prices: &Prices,
     year: u32,
+    demand: &AllDemandMap,
+    assets: &[AssetRef],
+    prices: &Prices,
+    excluded_processes: &IndexSet<ProcessID>,
     debug_writer: Option<&mut DebugDataWriter>,
 ) -> Result<Selection> {
     let run_agent = match agent.agent_type {
@@ -167,28 +187,302 @@ pub fn run_agent(
     run_agent(
         model,
         agent,
-        commodity,
         region_id,
-        demand,
-        options,
-        prices,
         year,
+        demand,
+        assets,
+        prices,
+        excluded_processes,
         debug_writer,
     )
+}
+
+/// Get the markets an agent is responsible for in a region and year, along with the agent's
+/// portion of each commodity.
+///
+/// The markets are returned in their order in the market order, so that a portfolio agent which
+/// owns both sides of a flow solves the consuming market first. Markets which are not in the
+/// market order are skipped.
+pub fn get_agent_markets(
+    model: &Model,
+    agent: &Agent,
+    region_id: &RegionID,
+    year: u32,
+) -> Vec<(CommodityID, Dimensionless)> {
+    let market_order: Vec<_> = model.market_order[&year]
+        .iter()
+        .flat_map(MarketSet::iter_markets)
+        .collect();
+
+    agent
+        .commodity_portions
+        .iter()
+        .filter(|((_, portion_year), _)| *portion_year == year)
+        .filter_map(|((commodity_id, _), portion)| {
+            let rank = market_order
+                .iter()
+                .position(|(c, r)| c == commodity_id && r == region_id)?;
+            Some((rank, commodity_id, *portion))
+        })
+        .sorted_by_key(|(rank, ..)| *rank)
+        .map(|(_, commodity_id, portion)| (commodity_id.clone(), portion))
+        .collect()
+}
+
+/// Builds the assets, processes, and capacity limits available to an agent for a market.
+///
+/// Existing assets are filtered to those owned by the agent, located in the market's region, and
+/// producing the market's commodity. Assets and candidate processes in `excluded_processes` are
+/// omitted.
+///
+/// In the base year, only the agent's existing assets are available: candidate processes and
+/// capacity limits are omitted, so agents cannot invest. In later years, the agent's search-space
+/// processes and their addition and total capacity limits are also included.
+///
+/// # Arguments
+///
+/// * `model` - The model, used to determine the base year.
+/// * `agent` - The agent selecting assets.
+/// * `commodity` - The commodity of the market.
+/// * `region_id` - The region of the market.
+/// * `year` - Milestone year being solved.
+/// * `assets` - Assets available to agents, from which this agent's market assets are selected.
+/// * `excluded_processes` - Processes which must not be selected.
+pub fn get_market_asset_options(
+    model: &Model,
+    agent: &Agent,
+    commodity: &Commodity,
+    region_id: &RegionID,
+    year: u32,
+    assets: &[AssetRef],
+    excluded_processes: &IndexSet<ProcessID>,
+) -> AssetOptions {
+    // Collect the relevant assets owned by this agent
+    let agent_assets: Vec<AssetRef> = assets
+        .iter()
+        .filter_agent(&agent.id)
+        .filter_region(region_id)
+        .filter_primary_producers_of(&commodity.id)
+        .filter(|asset| !excluded_processes.contains(asset.process_id()))
+        .cloned()
+        .collect();
+
+    if year == model.base_year() {
+        return AssetOptions {
+            existing: agent_assets,
+            ..AssetOptions::default()
+        };
+    }
+
+    let (addition_limits, total_limits) =
+        collect_agent_limits(agent, region_id, &commodity.id, year);
+    AssetOptions {
+        existing: agent_assets,
+        processes: agent
+            .iter_search_space(region_id, &commodity.id, year)
+            .filter(|process| !excluded_processes.contains(&process.id))
+            .cloned()
+            .collect(),
+        addition_limits,
+        total_limits,
+    }
+}
+
+/// Get a portion of the demand profile for this market
+///
+/// Negative net demand (i.e. a surplus) is treated as zero demand.
+pub fn get_demand_portion_for_market(
+    time_slice_info: &TimeSliceInfo,
+    demand: &AllDemandMap,
+    commodity: &Commodity,
+    region_id: &RegionID,
+    commodity_portion: Dimensionless,
+) -> DemandMap {
+    time_slice_info
+        .iter_selections_at_level(commodity.time_slice_level)
+        .map(|ts_selection| {
+            let demand_for_selection = *demand
+                .get(&(
+                    commodity.id.clone(),
+                    region_id.clone(),
+                    ts_selection.clone(),
+                ))
+                .unwrap_or(&Flow(0.0));
+            (
+                ts_selection,
+                commodity_portion * demand_for_selection.max(Flow(0.0)),
+            )
+        })
+        .collect()
+}
+
+/// Collects capacity limits for all processes in the agent's search space for a given market.
+///
+/// Processes without a defined limit are excluded from the returned maps.
+pub fn collect_agent_limits(
+    agent: &Agent,
+    region_id: &RegionID,
+    commodity_id: &CommodityID,
+    year: u32,
+) -> (HashMap<ProcessID, Capacity>, HashMap<ProcessID, Capacity>) {
+    let mut addition_limits = HashMap::new();
+    let mut total_limits = HashMap::new();
+    for process in agent.iter_search_space(region_id, commodity_id, year) {
+        let Some(constraint) = process.investment_constraint(&agent.id, region_id, year) else {
+            continue;
+        };
+        if let Some(limit) = constraint.addition_limit {
+            addition_limits.insert(process.id.clone(), limit);
+        }
+        if let Some(limit) = constraint.total_capacity_limit {
+            total_limits.insert(process.id.clone(), limit);
+        }
+    }
+    (addition_limits, total_limits)
+}
+
+/// Update net demand map with flows from a set of assets
+///
+/// Non-primary output flows are ignored. This way, demand profiles aren't affected by production
+/// of side-products from other assets. The result is that all commodity demands must be met by
+/// assets with that commodity as their primary output. Effectively, agents do not see production of
+/// side-products from other assets when making investment decisions.
+///
+/// TODO: this is a very flawed approach. The proper solution might be for agents to consider
+/// multiple commodities simultaneously, but that would require substantial work to implement.
+pub fn update_demand_with_flows(demand: &mut AllDemandMap, flows: &FlowMap, assets: &[AssetRef]) {
+    apply_flows_to_demand(demand, flows, assets, true);
+}
+
+/// Update the demand map with the input flows of a set of assets only.
+///
+/// Unlike [`update_demand_with_flows`], production of primary outputs does not reduce demand. This
+/// way, all agents responsible for a market see the same demand and take their own portion of it,
+/// regardless of whether the agents sharing the market have already been solved.
+pub fn update_demand_with_inputs(demand: &mut AllDemandMap, flows: &FlowMap, assets: &[AssetRef]) {
+    apply_flows_to_demand(demand, flows, assets, false);
+}
+
+/// Apply the flows of a set of assets to the demand map, optionally including primary outputs
+fn apply_flows_to_demand(
+    demand: &mut AllDemandMap,
+    flows: &FlowMap,
+    assets: &[AssetRef],
+    include_primary_outputs: bool,
+) {
+    for ((asset, commodity_id, time_slice), flow) in flows {
+        if assets.contains(asset) {
+            // Only consider input flows and (optionally) output flows from the primary output
+            // commodity (excluding secondary outputs)
+            if (flow < &Flow(0.0))
+                || (include_primary_outputs
+                    && asset
+                        .primary_output()
+                        .is_some_and(|p| &p.commodity.id == commodity_id))
+            {
+                let level = asset
+                    .get_flow(commodity_id)
+                    .unwrap()
+                    .commodity
+                    .time_slice_level;
+                let selection = level.containing_selection(time_slice);
+                let key = (commodity_id.clone(), asset.region_id().clone(), selection);
+                // Note: we use the negative of the flow as input flows are negative in the flow map.
+                // Net demand may become negative, representing a surplus.
+                demand
+                    .entry(key)
+                    .and_modify(|value| *value -= *flow)
+                    .or_insert(-*flow);
+            }
+        }
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::agent::{AgentCommodityPortionsMap, AgentObjectiveMap, DecisionRule};
     use crate::asset::Asset;
-    use crate::commodity::Commodity;
-    use crate::fixture::{agent_id, process, process_flows_map, svd_commodity, time_slice};
-    use crate::process::{FlowType, Process, ProcessFlow};
+    use crate::fixture::{
+        agent_id, process, process_flows_map, region_id, svd_commodity, time_slice,
+    };
+    use crate::process::{FlowType, Process, ProcessFlow, ProcessInvestmentConstraint};
     use crate::time_slice::TimeSliceID;
     use crate::units::{Activity, Capacity, Flow, FlowPerActivity, MoneyPerFlow};
     use indexmap::indexmap;
     use rstest::rstest;
     use std::sync::Arc;
+
+    fn agent_with_process(
+        process: Process,
+        region_id: &RegionID,
+        commodity_id: &CommodityID,
+    ) -> Agent {
+        let mut search_space = HashMap::new();
+        search_space.insert(
+            (commodity_id.clone(), region_id.clone(), 2015),
+            Arc::new(vec![Arc::new(process)]),
+        );
+        Agent {
+            id: "agent1".into(),
+            description: String::new(),
+            commodity_portions: AgentCommodityPortionsMap::new(),
+            search_space,
+            agent_type: AgentType::default(),
+            decision_rule: DecisionRule::Single,
+            regions: [region_id.clone()].into(),
+            objectives: AgentObjectiveMap::new(),
+        }
+    }
+
+    #[rstest]
+    fn collect_agent_limits_uses_agent_specific_limits(mut process: Process, region_id: RegionID) {
+        process.investment_constraints.insert(
+            ("agent1".into(), region_id.clone(), 2015),
+            Arc::new(ProcessInvestmentConstraint {
+                addition_limit: Some(Capacity(10.0)),
+                total_capacity_limit: Some(Capacity(100.0)),
+            }),
+        );
+        process.investment_constraints.insert(
+            ("agent2".into(), region_id.clone(), 2015),
+            Arc::new(ProcessInvestmentConstraint {
+                addition_limit: Some(Capacity(20.0)),
+                total_capacity_limit: Some(Capacity(200.0)),
+            }),
+        );
+        let commodity_id = "commodity".into();
+        let process_id = process.id.clone();
+        let agent = agent_with_process(process, &region_id, &commodity_id);
+
+        let (addition_limits, total_limits) =
+            collect_agent_limits(&agent, &region_id, &commodity_id, 2015);
+        assert_eq!(addition_limits.get(&process_id), Some(&Capacity(10.0)));
+        assert_eq!(total_limits.get(&process_id), Some(&Capacity(100.0)));
+
+        let other_agent = Agent {
+            id: "agent2".into(),
+            ..agent
+        };
+        let (addition_limits, total_limits) =
+            collect_agent_limits(&other_agent, &region_id, &commodity_id, 2015);
+        assert_eq!(addition_limits.get(&process_id), Some(&Capacity(20.0)));
+        assert_eq!(total_limits.get(&process_id), Some(&Capacity(200.0)));
+    }
+
+    #[rstest]
+    fn collect_agent_limits_excludes_processes_without_limits(
+        process: Process,
+        region_id: RegionID,
+    ) {
+        let commodity_id = "commodity".into();
+        let process_id = process.id.clone();
+        let agent = agent_with_process(process, &region_id, &commodity_id);
+
+        let (result, _) = collect_agent_limits(&agent, &region_id, &commodity_id, 2015);
+
+        assert!(!result.contains_key(&process_id));
+    }
 
     fn candidate(process: &Process, commission_year: u32) -> AssetRef {
         Asset::new_candidate(
