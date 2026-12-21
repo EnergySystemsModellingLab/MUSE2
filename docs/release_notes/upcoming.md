@@ -22,6 +22,9 @@
   between runs as a result ([#1616])
 - The number of threads used can now be set with the `--threads` command-line option or the
   `threads` option in `settings.toml`. By default, all available cores are used ([#1490])
+- Agents can now have a commodity portion of zero in `agent_commodity_portions.csv`. Such an agent
+  meets none of the external demand for the commodity, but still meets all of the demand for it from
+  its own assets
 
 ## Breaking changes
 

@@ -26,5 +26,7 @@ fields:
       valid year, respectively.
   - name: commodity_portion
     type: number
-    description: Portion of commodity demand
-    notes: Value must be >0 and <=1. The portion applies only to the specified years.
+    description: Portion of the external commodity demand
+    notes: Value must be >=0 and <=1. The portion applies only to the specified years. With a
+      portion of zero, the agent meets none of the external demand for the commodity, but still
+      meets any demand for it arising from its own assets.
