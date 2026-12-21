@@ -8,7 +8,13 @@ set `please_give_me_broken_results = true` in your [`model.toml` file][model.tom
 You can change any of the options exposed by the HiGHS solver; for more information, see [the HiGHS
 documentation][highs-opts].
 
-You can set options to be applied to all optimisations, just dispatch or just appraisal.
+You can set options to be applied to all optimisations, just dispatch or just appraisal:
+
+- **Dispatch** options apply to the full-system dispatch optimisation, which is only run in the base
+  year to obtain seed prices.
+- **Appraisal** options apply to the optimisations solved by agents when selecting assets, for all
+  agent types (the `portfolio` agent optimisation, the `population` agent appraisal and the
+  `competitive` agent mini-dispatch).
 
 Here is an example:
 
@@ -22,12 +28,12 @@ milestone_years = [2020, 2030, 2040]
 log_to_console = true
 output_flag = true
 
-# These ones are just applied to dispatch
+# These ones are just applied to base-year dispatch
 [highs.dispatch_options]
 # Increase to higher than default
 primal_feasibility_tolerance = 10e-6
 
-# These ones are just applied to appraisal
+# These ones are just applied to agent optimisations
 [highs.appraisal_options]
 optimality_tolerance = 10e-6
 ```

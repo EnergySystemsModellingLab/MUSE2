@@ -23,11 +23,12 @@ Each agent has:
 - An **agent type**, which determines the algorithm that the agent uses to select assets (see
   [`agents.csv`][agents-csv]).
 
-During [investment][investment], the asset selection algorithm of each agent is called once for
-every market (commodity–region pair) that the agent is responsible for, with the agent's share of
-demand and any [investment constraints][investment-constraints] defined for that agent. It returns
-the assets selected by the agent: the existing assets to retain and the new candidate assets to
-build. The rest of the investment process (the investment order, handling of circularities,
+During [investment][investment], the asset selection algorithm of each agent is called once for each
+region in which the agent operates, covering all of the markets (commodity–region pairs) in that
+region that the agent is responsible for. It is given the agent's share of the demand in each market
+and any [investment constraints][investment-constraints] defined for that agent. It returns the
+assets selected by the agent, along with their activities: the existing assets to retain and the new
+candidate assets to build. The rest of the investment process (the investment order, handling of circularities,
 activity-derived flow propagation, mothballing, etc.) is the same for all agent types.
 
 The `agent_type` column of [`agents.csv`][agents-csv] selects competitive agents (`competitive`),
