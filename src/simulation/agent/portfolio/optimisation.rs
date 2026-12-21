@@ -1,14 +1,14 @@
 //! The optimisation problem solved to select assets.
 use crate::asset::{AssetCapacity, AssetRef};
-use crate::commodity::Commodity;
+use crate::commodity::CommodityID;
 use crate::model::Model;
 use crate::optimisation::{ModelError, Variable, apply_highs_options_from_toml, solve_optimal};
 use crate::process::ProcessID;
 use crate::simulation::ActivityMap;
 use crate::simulation::agent::DemandMap;
-use crate::simulation::prices::Prices;
+use crate::simulation::prices::{PriceMap, Prices};
 use crate::time_slice::{TimeSliceID, TimeSliceInfo};
-use crate::units::{Activity, Capacity};
+use crate::units::{Activity, Capacity, MoneyPerCapacity};
 use anyhow::{Context, Result};
 use highs::{RowProblem as Problem, Sense};
 use indexmap::IndexMap;
@@ -53,7 +53,8 @@ impl CapacityVar {
 ///
 /// The variable for a continuous asset represents its absolute capacity. For an asset with
 /// discrete capacity it is an integer variable counting tranches. In both cases the cost coefficient
-/// is the asset's annual fixed cost for the capacity represented by one unit of the variable.
+/// is the asset's annual fixed cost plus `epsilon_cost`, for the capacity represented by one unit of
+/// the variable. `epsilon_cost` is negligible, but ensures that capacity is never free.
 /// Bounds are `0..=upper`, where `upper` is:
 /// - for candidates (at most one per process), the process addition limit, if any (otherwise
 ///   unbounded), rounded down to a whole number of tranches if discrete
@@ -63,11 +64,12 @@ fn add_capacity_vars(
     problem: &mut Problem,
     assets: &[AssetRef],
     addition_limits: &HashMap<ProcessID, Capacity>,
+    epsilon_cost: MoneyPerCapacity,
 ) -> IndexMap<AssetRef, CapacityVar> {
     assert!(problem.num_cols() > 0); // must come after activity variables
     let mut vars = IndexMap::new();
     for asset in assets {
-        let cost = annual_fixed_cost(asset).value();
+        let cost = (annual_fixed_cost(asset) + epsilon_cost).value();
         let capacity_var = match asset.capacity() {
             AssetCapacity::Discrete {
                 num_tranches,
@@ -118,14 +120,14 @@ fn add_capacity_vars(
 /// Adds activity variables to the problem, one per time slice.
 ///
 /// The cost coefficient of each variable is the asset's operating cost (variable operating cost,
-/// levies and flow costs) plus the cost of its inputs at market prices.
+/// levies and flow costs) plus the cost of its inputs at the given prices.
 ///
 /// Returns a map from (asset, time slice) to the corresponding decision variable.
 fn add_activity_vars(
     problem: &mut Problem,
     assets: &[AssetRef],
     time_slice_info: &TimeSliceInfo,
-    prices: &Prices,
+    prices: &PriceMap,
     year: u32,
 ) -> IndexMap<(AssetRef, TimeSliceID), Variable> {
     assert_eq!(problem.num_cols(), 0); // must come first
@@ -133,7 +135,7 @@ fn add_activity_vars(
     for asset in assets {
         for time_slice in time_slice_info.iter_ids() {
             let cost = asset.get_operating_cost(year, time_slice)
-                + asset.get_input_cost_from_prices(&prices.market, time_slice);
+                + asset.get_input_cost_from_prices(prices, time_slice);
             let var = problem.add_column(cost.value(), 0.0..);
             activity_vars.insert((asset.clone(), time_slice.clone()), var);
         }
@@ -142,16 +144,14 @@ fn add_activity_vars(
 }
 
 /// Adds constraints to the problem.
-#[allow(clippy::too_many_arguments)]
 fn add_constraints(
     problem: &mut Problem,
     model: &Model,
     assets: &[AssetRef],
-    commodity: &Commodity,
+    markets: &IndexMap<CommodityID, DemandMap>,
     activity_vars: &IndexMap<(AssetRef, TimeSliceID), Variable>,
     capacity_vars: &IndexMap<AssetRef, CapacityVar>,
     total_limits: &HashMap<ProcessID, Capacity>,
-    demand: &DemandMap,
 ) {
     add_total_capacity_constraints(problem, assets, capacity_vars, total_limits);
     add_activity_constraints(
@@ -165,45 +165,55 @@ fn add_constraints(
     add_demand_constraints(
         problem,
         assets,
-        commodity,
+        markets,
         &model.time_slice_info,
-        demand,
         activity_vars,
     );
     // TODO: equal utilisation constraints do not work with flexible capacities
     // add_equal_utilisation_constraints(problem, activity_vars, &model.time_slice_info, assets);
 }
 
-/// Performs optimisation for the given assets, given the prices and demand.
+/// Performs optimisation for the given assets, given the prices and demand in each market.
 ///
-/// The capacities of the assets are chosen by the optimisation.
+/// The capacities of the assets are chosen by the optimisation. The assets' inputs of the
+/// commodities of the markets are met within the optimisation, so are not charged at market prices.
 #[allow(clippy::too_many_arguments)]
 pub fn perform_optimisation(
     model: &Model,
     assets: &[AssetRef],
-    commodity: &Commodity,
+    markets: &IndexMap<CommodityID, DemandMap>,
     prices: &Prices,
     year: u32,
     addition_limits: &HashMap<ProcessID, Capacity>,
     total_limits: &HashMap<ProcessID, Capacity>,
-    demand: &DemandMap,
 ) -> Result<ResultsMap> {
     // Create problem
+    let input_prices = prices.market.without_commodities(markets.keys());
     let mut problem = Problem::default();
-    let activity_vars =
-        add_activity_vars(&mut problem, assets, &model.time_slice_info, prices, year);
-    let capacity_vars = add_capacity_vars(&mut problem, assets, addition_limits); // must come after activity vars
+    let activity_vars = add_activity_vars(
+        &mut problem,
+        assets,
+        &model.time_slice_info,
+        &input_prices,
+        year,
+    );
+    // Must come after activity vars
+    let capacity_vars = add_capacity_vars(
+        &mut problem,
+        assets,
+        addition_limits,
+        model.parameters.capacity_epsilon_cost,
+    );
 
     // Add constraints
     add_constraints(
         &mut problem,
         model,
         assets,
-        commodity,
+        markets,
         &activity_vars,
         &capacity_vars,
         total_limits,
-        demand,
     );
 
     // Solve model

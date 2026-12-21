@@ -30,6 +30,15 @@ properties:
     default: 1e-6
     notes: |
       The default value should work. Do not change this value unless you know what you're doing!
+  capacity_epsilon_cost:
+    type: number
+    description: Negligible annual cost per unit of capacity added in the portfolio agent optimisation
+    default: 1e-6
+    notes: |
+      Without this, capacity with no fixed costs is free, so portfolio agents may retain more
+      existing capacity than they need. Must be finite and non-negative.
+
+      The default value should work. Do not change this value unless you know what you're doing!
   capacity_tranche_fraction:
     type: number
     description: Scales the size of inferred investment tranches for candidate assets
