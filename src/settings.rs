@@ -55,6 +55,8 @@ pub struct Settings {
     pub graph_results_root: PathBuf,
     /// Whether to copy input files to the output folder.
     pub copy_input_files: bool,
+    /// The number of threads to use when running models. Set to 0 to use all available cores.
+    pub threads: usize,
 }
 
 impl Default for Settings {
@@ -66,6 +68,7 @@ impl Default for Settings {
             results_root: PathBuf::from("muse2_results"),
             graph_results_root: PathBuf::from("muse2_graphs"),
             copy_input_files: true,
+            threads: 0,
         }
     }
 }

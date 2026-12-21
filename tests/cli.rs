@@ -125,6 +125,26 @@ fn check_no_copy_input_files_flag() {
     assert!(!output_dir.join("input").exists());
 }
 
+/// Test that the `--threads` flag sets the number of threads used
+#[rstest]
+#[case(1)]
+#[case(2)]
+fn check_threads_flag(#[case] threads: usize) {
+    let tempdir = tempdir().unwrap();
+    let output_dir = tempdir.path().join("results");
+    assert_muse2_runs(&[
+        "run",
+        MODEL_DIR,
+        "--output-dir",
+        &output_dir.to_string_lossy(),
+        "--threads",
+        &threads.to_string(),
+    ]);
+
+    let log = std::fs::read_to_string(output_dir.join("muse2_info.log")).unwrap();
+    assert!(log.contains(&format!("Using {threads} thread(s)")));
+}
+
 /// Test the `example extract`
 #[rstest]
 #[case(true)]

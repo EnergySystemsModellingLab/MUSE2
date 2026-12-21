@@ -44,7 +44,8 @@ const FLOAT_CMP_TOLERANCE: f64 = 1e-10;
 /// Run a regression test for the given example with optional extra arguments to `muse2 example run`.
 ///
 /// The `--debug-model` flag is always used so the debug files are available to examine. The debug
-/// files are only tested when the `debug_model` parameter is true.
+/// files are only tested when the `debug_model` parameter is true, in which case the model is run
+/// single-threaded: agents which are run in parallel may write their debug output in any order.
 fn run_regression_test(example: &str, extra_args: &[&str], debug_model: bool) {
     // Allow user to set output dir for regression tests so they can examine results. This is
     // principally intended for use by CI.
@@ -66,6 +67,9 @@ fn run_regression_test(example: &str, extra_args: &[&str], debug_model: bool) {
         "--output-dir",
         &output_dir_str,
     ];
+    if debug_model {
+        args.extend(["--threads", "1"]);
+    }
     args.extend(extra_args);
     assert_muse2_runs(&args);
 
