@@ -61,7 +61,9 @@ To create a new model based on the `simple` example, run:
 muse2 example extract simple new_model
 ```
 
-This will create a new subdirectory called `new_model` in the current folder.
+This will create a new subdirectory called `new_model` in the current folder. If the folder already
+exists, you can replace it by passing the `--overwrite` option. Note that this will delete everything
+in the existing folder.
 
 ### Validating this model
 
