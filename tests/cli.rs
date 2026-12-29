@@ -2,6 +2,7 @@
 use rstest::rstest;
 
 use itertools::Itertools;
+use std::fs;
 use std::path::{self};
 use tempfile::tempdir;
 
@@ -140,6 +141,55 @@ fn check_example_extract_command(#[case] patch: bool) {
         output_dir.read_dir().unwrap().next().is_some(),
         "Output dir is empty"
     );
+}
+
+/// Test `example extract` when the destination folder already exists
+#[rstest]
+#[case(true)]
+#[case(false)]
+fn check_example_extract_command_overwrite(#[case] patch: bool) {
+    let tmp = tempdir().unwrap();
+    let output_dir = tmp.path().join("out");
+    let output_dir_str = output_dir.to_string_lossy();
+    let old_file = output_dir.join("old_file.csv");
+    fs::create_dir(&output_dir).unwrap();
+    fs::write(&old_file, "old").unwrap();
+
+    let mut args = vec!["example", "extract"];
+    if patch {
+        args.extend(["--patch", PATCH_EXAMPLE_NAME]);
+    } else {
+        args.push(EXAMPLE_NAME);
+    }
+    args.push(&output_dir_str);
+
+    // Without --overwrite, the command should fail and leave the folder alone
+    assert!(get_muse2_stderr(&args).contains("--overwrite"));
+    assert!(old_file.exists());
+
+    // With --overwrite, the folder should be replaced
+    args.push("--overwrite");
+    assert_muse2_runs(&args);
+    assert!(!old_file.exists());
+    assert!(output_dir.join("model.toml").exists());
+}
+
+/// Check that a mistyped example name doesn't cause the destination folder to be deleted
+#[test]
+fn check_example_extract_command_overwrite_invalid_name() {
+    let tmp = tempdir().unwrap();
+    let old_file = tmp.path().join("old_file.csv");
+    fs::write(&old_file, "old").unwrap();
+
+    let stderr = get_muse2_stderr(&[
+        "example",
+        "extract",
+        "not_an_example",
+        &tmp.path().to_string_lossy(),
+        "--overwrite",
+    ]);
+    assert!(stderr.contains("not found"));
+    assert!(old_file.exists());
 }
 
 /// Test the `example run` command with no additional flags

@@ -14,6 +14,7 @@
 - The `portfolio` agent type now handles discrete capacities (from `tranche_size` in `processes.csv`
   or `num_tranches` in `assets.csv`) properly, using integer variables in its optimisation rather than
   rounding capacities up afterwards. This can make the optimisation slower ([#1619])
+- Added an `--overwrite` option to the `example extract` command ([#1095])
 
 ## Breaking changes
 
@@ -38,6 +39,7 @@
 
 ## Bug fixes
 
+[#1095]: https://github.com/EnergySystemsModellingLab/MUSE2/issues/1095
 [#1548]: https://github.com/EnergySystemsModellingLab/MUSE2/pull/1548
 [#1557]: https://github.com/EnergySystemsModellingLab/MUSE2/pull/1557
 [#1574]: https://github.com/EnergySystemsModellingLab/MUSE2/pull/1574
